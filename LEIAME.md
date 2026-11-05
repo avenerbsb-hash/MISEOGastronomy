@@ -28,6 +28,15 @@ Ordem para aplicar no Supabase (SQL Editor ou `supabase db push`):
 Já rodou 0001, 0002 e o seed 01? Rode só 0003 a 0006 e o seed 02 (0004 a 0006 podem vir antes ou depois dos seeds).
 Já rodou tudo até a 0005? Rode só a 0006.
 
+### Power BI do grupo (migração 0032)
+
+A `0032_power_bi.sql` cria o esquema `bi` (casas, insumos, fornecedores, fichas, compras, compras_mensais,
+cardapio_cmv, precos_venda, contagens_estoque) e o usuário `powerbi_leitura`, que só lê esse esquema.
+Ele nasce sem senha; para liberar, no SQL Editor: `alter role powerbi_leitura with login password '...';`
+(cortar: `alter role powerbi_leitura with nologin;`). No Power BI Desktop: Obter dados → Banco de dados
+PostgreSQL, servidor = host do *Session pooler* (Supabase → Connect) com `:5432`, banco `postgres`,
+usuário `powerbi_leitura.<id-do-projeto>`, modo Importar.
+
 Testes locais: `testes/rodar.sh` (Postgres 16 descartável). Saída esperada: "TODOS OS TESTES PASSARAM", "CMV DE REFERÊNCIA OK", "CORREÇÕES 0005 OK", "CORREÇÕES 0006 OK", "SEED OK", "CATEGORIAS OK" e "RECEBIMENTO OK". O GitHub Actions roda os mesmos testes a cada envio.
 No Windows (com o PostgreSQL 16 instalado): `powershell -ExecutionPolicy Bypass -File testes\rodar.ps1` — termina com "TUDO OK" ou "TESTES FALHARAM".
 `ferramentas/` tem o leitor do PDF do xFácil e as regras de agrupamento usadas para gerar o seed.
