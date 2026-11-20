@@ -8,6 +8,7 @@ import {
   Bell, BookOpen, Boxes, Building2, ChefHat, ClipboardList, Store, Users, ChevronsLeft, ChevronsRight, House, Menu as IconeMenu, Package, PieChart, ShoppingCart, X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { LogoMiseo } from "@/components/logo-miseo"
 
 export type ItemMenu = { href: string; rotulo: string; contador?: number; aviso?: string }
 
@@ -62,8 +63,9 @@ export function MenuLateral({ itens }: { itens: ItemMenu[] }) {
       recolhido ? "w-16" : "w-56")}>
       <div className="grid gap-3">
         {/* marca na mesma altura do cabeçalho */}
-        <Link href={itens[0]?.href ?? "/"} className={cn("flex h-14 items-center border-b border-white/10 font-semibold tracking-[0.2em] text-white", recolhido ? "justify-center" : "px-3")}>
-          {recolhido ? "M" : "MISEO"}
+        <Link href={itens[0]?.href ?? "/"} className={cn("flex h-14 items-center gap-2.5 border-b border-white/10 font-semibold tracking-[0.2em] text-white", recolhido ? "justify-center" : "px-3")}>
+          <LogoMiseo className="size-8 shrink-0" />
+          {recolhido ? null : "MISEO"}
         </Link>
         <Itens itens={itens} recolhido={recolhido} />
       </div>
@@ -101,7 +103,7 @@ export function MenuCelular({ itens }: { itens: ItemMenu[] }) {
           <div id="menu-celular" className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-3 bg-painel p-3 text-white shadow-xl"
             style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
             <div className="flex items-center justify-between">
-              <span className="px-2 font-semibold tracking-wide">MISEO</span>
+              <span className="flex items-center gap-2 px-2 font-semibold tracking-wide"><LogoMiseo className="size-8" />MISEO</span>
               <button type="button" onClick={() => setAberto(false)} aria-label="Fechar menu"
                 className="flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-white/10"><X className="size-5" /></button>
             </div>

@@ -6,6 +6,8 @@ import { aceitarTermos, sair } from "./actions"
 import { AceiteTermos } from "@/components/aceite-termos"
 import { VERSAO_TERMOS } from "@/lib/empresa"
 import { LogoCasa } from "@/components/logo-casa"
+import { LogoMiseo } from "@/components/logo-miseo"
+import { cn } from "@/lib/utils"
 
 export default async function LayoutApp({ children }: { children: React.ReactNode }) {
   const s = await obterSessao()
@@ -56,7 +58,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
           <div className="flex h-14 items-center gap-2 px-2 sm:px-4">
             {s.casa ? <MenuCelular itens={itens} /> : null}
             {s.casa?.logo ? <LogoCasa url={s.casa.logo} nome={s.casa.nome} className="h-9 rounded" />
-              : <span className={s.casa ? "hidden font-semibold tracking-wide sm:inline md:hidden" : "font-semibold tracking-wide"}>MISEO</span>}
+              : <span className={cn("items-center gap-2 font-semibold tracking-wide", s.casa ? "hidden sm:flex md:hidden" : "flex")}><LogoMiseo className="size-8" />MISEO</span>}
             {s.casa ? <SeletorCasa casas={s.casas} atual={s.casa.id} /> : null}
             <form action={sair} className="ml-auto">
               <button type="submit" className="min-h-11 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted" title={s.email}>
