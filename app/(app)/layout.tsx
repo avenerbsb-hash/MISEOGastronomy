@@ -36,6 +36,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     ? [
         { href: "/inicio", rotulo: "Início" },
         { href: "/cmv", rotulo: "CMV" },
+        { href: "/vendas", rotulo: "Vendas" },
         { href: "/fichas", rotulo: "Fichas técnicas" },
         { href: "/subprodutos", rotulo: "Preparos e bases" },
         { href: "/insumos", rotulo: "Insumos" },
@@ -45,7 +46,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
         { href: "/casa", rotulo: "Dados da casa" },
         ...(s.admin ? [{ href: "/casas", rotulo: "Casas" }, { href: "/usuarios", rotulo: "Usuários" }] : []),
       ]
-    : s.papel === "gerente" ? [{ href: "/cmv", rotulo: "CMV" }, { href: "/fichas", rotulo: "Fichas técnicas" }, { href: "/estoque", rotulo: "Estoque", contador: pedidoPendente, aviso: avisoEstoque }]
+    : s.papel === "gerente" ? [{ href: "/cmv", rotulo: "CMV" }, { href: "/vendas", rotulo: "Vendas" }, { href: "/fichas", rotulo: "Fichas técnicas" }, { href: "/estoque", rotulo: "Estoque", contador: pedidoPendente, aviso: avisoEstoque }]
     : s.papel === "contagem" ? [{ href: "/estoque/contagem", rotulo: "Contagem" }]
     : s.papel === "estoquista" ? [{ href: "/estoque", rotulo: "Estoque", contador: pedidoPendente, aviso: avisoEstoque }]
     : [{ href: "/subprodutos", rotulo: "Preparos e bases" }, { href: "/fichas", rotulo: "Fichas técnicas" }]

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  Bell, BookOpen, Boxes, Building2, ChefHat, ClipboardList, Store, Users, ChevronsLeft, ChevronsRight, House, Menu as IconeMenu, Package, PieChart, ShoppingCart, X,
+  Bell, BookOpen, Boxes, Building2, ChefHat, ClipboardList, Store, Users, ChevronsLeft, ChevronsRight, House, Menu as IconeMenu, Package, PieChart, ShoppingCart, TrendingUp, X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { LogoMiseo } from "@/components/logo-miseo"
@@ -13,7 +13,7 @@ import { LogoMiseo } from "@/components/logo-miseo"
 export type ItemMenu = { href: string; rotulo: string; contador?: number; aviso?: string }
 
 const ICONES: Record<string, typeof House> = {
-  "/inicio": House, "/cmv": PieChart, "/fichas": BookOpen, "/subprodutos": ChefHat,
+  "/inicio": House, "/cmv": PieChart, "/vendas": TrendingUp, "/fichas": BookOpen, "/subprodutos": ChefHat,
   "/insumos": Package, "/pendencias": ShoppingCart, "/estoque": Boxes, "/estoque/contagem": ClipboardList, "/alertas": Bell, "/casa": Store, "/casas": Building2, "/usuarios": Users,
 }
 const CHAVE = "miseo_menu_recolhido"

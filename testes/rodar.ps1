@@ -70,6 +70,7 @@ try {
   P aceite  'testes/109_aceite_termos.sql'
   P aceite  'testes/110_itens_da_casa.sql'
   P aceite  'testes/111_power_bi.sql'
+  P aceite  'testes/112_vendas_cmv_real.sql'
   P seed    'supabase/seed/01_insumos_giuli.sql'
   P seed    'testes/20_seed_giuli.sql'
   P seed    'supabase/seed/03_categorias.sql' -Silencioso
