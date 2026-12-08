@@ -21,8 +21,18 @@ type Produto = {
   chave: string; codigo: string | null; produto: string; tipo: string | null; quantidade: number; vendas: number
   vendas_sem_servico: number; preco_medio: number | null; item_id: string | null; item_nome: string | null; automatico: boolean
   custo_total: number | null; custo_porcao_atual: number | null; preco_publicado: number | null
-  cmv_real_pct: number | null; cmv_teorico_pct: number | null; situacao: "ok" | "sem_ligacao" | "sem_custo" | "ignorado"
+  cmv_real_pct: number | null; cmv_teorico_pct: number | null; situacao: "ok" | "sem_ligacao" | "sem_custo" | "ignorado" | "rodizio"
 }
+type ModeloRodizio = {
+  chave: string; produto: string; inclui_sem_alcool: boolean; inclui_alcool: boolean; pessoas: number; vendas_sem_servico: number
+  preco_medio: number | null; custo_comida_pessoa: number | null; custo_sem_alcool_pessoa: number | null; custo_alcool_pessoa: number | null
+  custo_pessoa: number | null; custo_total: number | null; cmv_pct: number | null
+}
+type ConsumoRodizio = {
+  papel: "comida" | "sem_alcool" | "alcool"; lancamentos: number; lancamentos_sem_custo: number; produtos: number; produtos_sem_custo: number
+  custo: number; pessoas_com_direito: number | null; lancamentos_por_pessoa: number | null; custo_por_pessoa: number | null
+}
+const ROTULO_PAPEL: Record<ConsumoRodizio["papel"], string> = { comida: "Comida", sem_alcool: "Bebidas sem álcool", alcool: "Drinks com álcool" }
 type Dia = { dia: string; vendas: number; vendas_sem_servico: number; vendas_com_custo: number | null; custo: number | null; cmv_real_pct: number | null }
 type Importacao = { id: string; arquivo: string | null; data_inicio: string; data_fim: string; linhas: number; valor_total: number; criado_em: string }
 
@@ -32,9 +42,10 @@ const SITUACOES = [
   { valor: "sem_custo", rotulo: "Sem custo" },
   { valor: "ignorado", rotulo: "Sem ficha" },
   { valor: "ok", rotulo: "Com CMV" },
+  { valor: "rodizio", rotulo: "Consumo do rodízio" },
 ] as const
 const ROTULO_SITUACAO: Record<Produto["situacao"], string> = {
-  ok: "com CMV", sem_ligacao: "sem ligação", sem_custo: "ficha sem custo", ignorado: "sem ficha",
+  ok: "com CMV", sem_ligacao: "sem ligação", sem_custo: "ficha sem custo", ignorado: "sem ficha", rodizio: "no rodízio",
 }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)
@@ -91,6 +102,13 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
     supabase.rpc("vendas_por_dia", { p_estab: s.casa.id, p_inicio: per.de, p_fim: per.ate }),
     supabase.rpc("itens_para_vincular", { p_estab: s.casa.id }),
   ])
+  // rodízio (migração 0035); sem as funções, a tela segue sem o quadro
+  const [modelosR, consumoR] = await Promise.all([
+    supabase.rpc("rodizio_por_modelo", { p_estab: s.casa.id, p_inicio: per.de, p_fim: per.ate }),
+    supabase.rpc("rodizio_consumo", { p_estab: s.casa.id, p_inicio: per.de, p_fim: per.ate }),
+  ])
+  const modelos = (modelosR.error ? [] : modelosR.data ?? []) as ModeloRodizio[]
+  const consumo = (consumoR.error ? [] : consumoR.data ?? []) as ConsumoRodizio[]
   if (resumoR.error || produtosR.error) return <p className="text-sm text-destructive">Não foi possível carregar as vendas.</p>
   const r = ((resumoR.data ?? []) as Resumo[])[0]
   const a = ((anteriorR.data ?? []) as Resumo[])[0]
@@ -207,6 +225,77 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
               <li><Link href={link({ ver: "ignorado" })} className="hover:underline"><span className="mr-1 inline-block size-2 rounded-full bg-slate-400" />sem ficha {reais(r.vendas_ignoradas)}</Link></li>
             </ul>
           </section>
+
+          {/* rodízio */}
+          {modelos.length ? (
+            <section className="rounded-xl border bg-card" aria-label="Rodízio">
+              <div className="border-b p-4">
+                <h2 className="text-sm font-semibold">Rodízio: custo pelo consumo médio</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Semana a semana: comida da semana ÷ todas as pessoas; bebidas sem álcool ÷ quem tem direito; drinks com álcool ÷ quem tem direito.
+                  O custo fica no ingresso; os lançamentos de consumo saem do CMV para não contar duas vezes.
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2">Ingresso</th>
+                      <th className="px-3 py-2 text-right">Pessoas</th>
+                      <th className="hidden px-3 py-2 text-right md:table-cell">Preço médio</th>
+                      <th className="hidden px-3 py-2 text-right lg:table-cell">Comida</th>
+                      <th className="hidden px-3 py-2 text-right lg:table-cell">Sem álcool</th>
+                      <th className="hidden px-3 py-2 text-right lg:table-cell">Com álcool</th>
+                      <th className="px-3 py-2 text-right">Custo por pessoa</th>
+                      <th className="px-3 py-2 text-right">CMV</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {modelos.map((m) => (
+                      <tr key={m.chave}>
+                        <td className="px-3 py-2">
+                          <span className="font-medium">{m.produto}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            comida{m.inclui_sem_alcool ? " + sem álcool" : ""}{m.inclui_alcool ? " + com álcool" : ""}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">{numero(m.pessoas)}</td>
+                        <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{reais(m.preco_medio)}</td>
+                        <td className="hidden px-3 py-2 text-right tabular-nums lg:table-cell">{reais(m.custo_comida_pessoa)}</td>
+                        <td className="hidden px-3 py-2 text-right tabular-nums text-muted-foreground lg:table-cell">{m.inclui_sem_alcool ? reais(m.custo_sem_alcool_pessoa) : "—"}</td>
+                        <td className="hidden px-3 py-2 text-right tabular-nums text-muted-foreground lg:table-cell">{m.inclui_alcool ? reais(m.custo_alcool_pessoa) : "—"}</td>
+                        <td className="px-3 py-2 text-right font-medium tabular-nums">{reais(m.custo_pessoa)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">
+                          {m.cmv_pct == null ? <span className="text-muted-foreground">sem custo</span>
+                            : <span className={cn("rounded px-1.5 py-0.5", meta != null && Number(m.cmv_pct) > meta ? "bg-alta-fundo text-alta" : "bg-queda-fundo text-queda")}>{percentual(m.cmv_pct)}</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {consumo.length ? (
+                <ul className="grid gap-3 border-t p-4 text-sm sm:grid-cols-3">
+                  {consumo.map((c) => {
+                    const falta = Number(c.lancamentos) > 0 ? (100 * Number(c.lancamentos_sem_custo)) / Number(c.lancamentos) : 0
+                    return (
+                      <li key={c.papel}>
+                        <p className="font-medium">{ROTULO_PAPEL[c.papel]}</p>
+                        <p className="text-muted-foreground">
+                          {numero(c.lancamentos_por_pessoa)} lançamentos por pessoa · {reais(c.custo_por_pessoa)} por pessoa
+                        </p>
+                        {Number(c.lancamentos_sem_custo) > 0 ? (
+                          <Link href={link({ ver: "rodizio" })} className="text-xs text-amber-700 hover:underline">
+                            {percentual(falta)} dos lançamentos sem ficha com custo ({numero(c.produtos_sem_custo)} de {numero(c.produtos)} produtos): o custo por pessoa está incompleto
+                          </Link>
+                        ) : <p className="text-xs text-muted-foreground">todos os {numero(c.produtos)} produtos com ficha e custo</p>}
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : null}
+            </section>
+          ) : null}
 
           {/* vendas por dia */}
           {dias.length > 1 ? (
