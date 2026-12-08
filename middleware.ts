@@ -17,6 +17,8 @@ function paginaErro(titulo: string, detalhe: string) {
 
 // Renova a sessão do Supabase a cada requisição e manda para /login quem não entrou
 export async function middleware(request: NextRequest) {
+  // rotas agendadas (Vercel Cron): sem sessão; a própria rota confere a CRON_SECRET
+  if (request.nextUrl.pathname.startsWith("/api/cron/")) return NextResponse.next({ request })
   const faltando = [
     !URL_SUPABASE && "NEXT_PUBLIC_SUPABASE_URL",
     !CHAVE_SUPABASE && "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",

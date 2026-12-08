@@ -68,6 +68,14 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
     return <p className="text-sm text-muted-foreground">A tela de vendas precisa da migração 0033 no banco. Peça para rodar <code>supabase/migrations/0033_vendas_cmv_real.sql</code> no SQL Editor do Supabase.</p>
   }
   const importacoes = (imps ?? []) as Importacao[]
+  // última puxada automática do GIBAR (migração 0034); sem a tabela, a tela segue sem o aviso
+  const { data: sinc } = await supabase.from("sincronizacoes_vendas")
+    .select("executado_em, ok, mensagem, data_inicio, data_fim, linhas, valor_total")
+    .or(`estabelecimento_id.eq.${s.casa.id},estabelecimento_id.is.null`)
+    .order("executado_em", { ascending: false }).limit(1)
+  const puxada = (sinc ?? [])[0] as
+    | { executado_em: string; ok: boolean; mensagem: string; data_inicio: string | null; data_fim: string | null; linhas: number | null; valor_total: number | null }
+    | undefined
   const ultima = [...importacoes].sort((x, y) => y.data_fim.localeCompare(x.data_fim))[0]
 
   const custom = dataValida(q.de) && dataValida(q.ate) && q.de! <= q.ate!
@@ -121,7 +129,17 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
             {r?.ultimo_dia ? ` · vendas até ${dataCurta(r.ultimo_dia)}` : ""}
           </p>
         </div>
-        <p className="text-xs text-muted-foreground">Fonte: planilha de vendas por produto do GMR</p>
+        <div className="text-right text-xs text-muted-foreground">
+          <p>Fonte: GIBAR, puxado sozinho todo dia às 11h (ou a planilha do GMR)</p>
+          {puxada ? (
+            <p className={cn(!puxada.ok && "font-medium text-destructive")}>
+              Última puxada: {dataHora(puxada.executado_em)} ·{" "}
+              {puxada.ok && puxada.linhas != null && puxada.data_inicio && puxada.data_fim
+                ? `${dataCurta(puxada.data_inicio)} a ${dataCurta(puxada.data_fim)}, ${numero(puxada.linhas)} linhas, ${reais(Number(puxada.valor_total))}`
+                : puxada.mensagem}
+            </p>
+          ) : null}
+        </div>
       </div>
 
       {/* período */}
