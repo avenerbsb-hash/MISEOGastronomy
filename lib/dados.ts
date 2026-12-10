@@ -30,9 +30,26 @@ export type Insumo = {
   densidade_validada_em: string | null
 }
 
+// O Supabase devolve no máximo 1000 linhas por chamada (inclusive de funções): lê em páginas
+// até acabar. A consulta precisa de uma ordem fixa, para as páginas não se repetirem.
+export const POR_PAGINA = 1000
+export async function todasAsPaginas<T>(
+  pagina: (de: number, ate: number) => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<{ data: T[]; error: unknown }> {
+  const linhas: T[] = []
+  for (let de = 0; ; de += POR_PAGINA) {
+    const { data, error } = await pagina(de, de + POR_PAGINA - 1)
+    if (error) return { data: linhas, error }
+    const lote = (data ?? []) as T[]
+    linhas.push(...lote)
+    if (lote.length < POR_PAGINA) return { data: linhas, error: null }
+  }
+}
+
 export async function variacoesDaCasa(estab: string): Promise<Map<string, VariacaoInsumo>> {
   const supabase = await createClient()
-  const { data, error } = await supabase.rpc("variacoes_insumos", { p_estab: estab })
+  const { data, error } = await todasAsPaginas<VariacaoInsumo>((de, ate) =>
+    supabase.rpc("variacoes_insumos", { p_estab: estab }).order("insumo_id").range(de, ate))
   if (error) throw error
   return new Map(((data ?? []) as VariacaoInsumo[]).map((v) => [v.insumo_id, v]))
 }
@@ -164,7 +181,8 @@ export type IndicadorInsumo = {
 // null quando a migração 0012 ainda não foi aplicada (as telas usam a variação antiga)
 export async function indicadoresDaCasa(estab: string, mes?: string): Promise<Map<string, IndicadorInsumo> | null> {
   const supabase = await createClient()
-  const { data, error } = await supabase.rpc("indicadores_insumos", { p_estab: estab, p_mes: mes ?? null })
+  const { data, error } = await todasAsPaginas<IndicadorInsumo>((de, ate) =>
+    supabase.rpc("indicadores_insumos", { p_estab: estab, p_mes: mes ?? null }).order("insumo_id").range(de, ate))
   if (error) return null
   return new Map(((data ?? []) as IndicadorInsumo[]).map((i) => [i.insumo_id, i]))
 }

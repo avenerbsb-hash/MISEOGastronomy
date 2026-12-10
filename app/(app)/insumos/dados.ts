@@ -1,6 +1,6 @@
 import "server-only"
 import { createClient } from "@/lib/supabase/server"
-import { categorias, indicadoresDaCasa, mesDoParametro, nomesCategorias, variacoesDaCasa, type Insumo, type VariacaoInsumo, visivelNaCasa } from "@/lib/dados"
+import { categorias, indicadoresDaCasa, todasAsPaginas, mesDoParametro, nomesCategorias, variacoesDaCasa, type Insumo, type VariacaoInsumo, visivelNaCasa } from "@/lib/dados"
 
 // Busca, filtro e ordenação da lista de insumos (tela e relatório usam a mesma regra)
 
@@ -71,19 +71,20 @@ export async function carregarInsumos(casaId: string, params: ParamsInsumos) {
   const cats = await categorias("insumo")
   const nomes = nomesCategorias(cats)
 
-  let consulta = supabase
-    .from("insumos")
-    .select("id, codigo, nome, dimensao, categoria_id, ativo, estabelecimento_id")
-    .order("nome")
-  if (q.trim()) {
-    const termo = q.trim().replace(/[%,()]/g, " ")
-    consulta = consulta.or(`nome.ilike.%${termo}%,codigo.ilike.%${termo}%`)
-  }
-  if (categoria) {
-    // Categoria-mãe inclui as subcategorias
-    const ids = [categoria, ...cats.filter((c) => c.pai_id === categoria).map((c) => c.id)]
-    consulta = consulta.in("categoria_id", ids)
-  }
+  const termo = q.trim().replace(/[%,()]/g, " ")
+  // Categoria-mãe inclui as subcategorias
+  const idsCategoria = categoria ? [categoria, ...cats.filter((c) => c.pai_id === categoria).map((c) => c.id)] : null
+  // Em páginas: numa consulta só, a lista e o relatório paravam em ~900 insumos da casa
+  const consulta = todasAsPaginas<LinhaInsumo & { estabelecimento_id?: string | null }>((de, ate) => {
+    let c = supabase
+      .from("insumos")
+      .select("id, codigo, nome, dimensao, categoria_id, ativo, estabelecimento_id")
+      .order("nome")
+      .order("id")
+    if (termo) c = c.or(`nome.ilike.%${termo}%,codigo.ilike.%${termo}%`)
+    if (idsCategoria) c = c.in("categoria_id", idsCategoria)
+    return c.range(de, ate)
+  })
   const mesISO = mesDoParametro(params.mes)
   const [{ data, error }, variacoes, indicadores, usados] = await Promise.all([
     consulta, variacoesDaCasa(casaId), indicadoresDaCasa(casaId, mesISO),
