@@ -106,4 +106,4 @@ exception when insufficient_privilege then raise notice 'OK  ninguém grava dire
 end $$;
 reset role;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
-\echo 'VENDAS OK'
+\echo '== VENDAS OK'

@@ -57,4 +57,4 @@ end $$;
 reset role;
 
 select pg_temp.ok('usuário nasce sem login', not rolcanlogin) from pg_roles where rolname = 'powerbi_leitura';
-\echo 'POWER BI OK'
+\echo '== POWER BI OK'
