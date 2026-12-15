@@ -56,5 +56,28 @@ do $$ begin
 end $$;
 reset role;
 
+-- Fichas técnicas completas (migração 0036)
+create temporary table _fichas (teste text, valor boolean);
+grant all on _fichas to powerbi_leitura;
+set role powerbi_leitura;
+insert into _fichas
+select 'lê fichas técnicas, itens e custos',
+       (select count(*) > 0 from bi.fichas_tecnicas) and (select count(*) > 0 from bi.ficha_itens)
+   and (select count(*) > 0 from bi.ficha_custos);
+reset role;
+insert into _fichas
+select 'uma linha por ficha com versão aprovada',
+       (select count(*) from bi.fichas_tecnicas)
+     = (select count(*) from versoes_receita where status = 'aprovada');
+insert into _fichas
+select 'itens são os da versão aprovada',
+       (select count(*) from bi.ficha_itens)
+     = (select count(*) from componentes_receita c join versoes_receita v on v.id = c.versao_id where v.status = 'aprovada');
+insert into _fichas
+select 'custo por casa igual ao do app',
+       not exists (select 1 from bi.ficha_custos b
+                    where b.custo_unitario is distinct from round(calc.custo_unitario_receita(b.receita_id, b.casa_id), 6));
+select pg_temp.ok(teste, valor) from _fichas;
+
 select pg_temp.ok('usuário nasce sem login', not rolcanlogin) from pg_roles where rolname = 'powerbi_leitura';
 \echo '== POWER BI OK'
