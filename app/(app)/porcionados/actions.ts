@@ -203,3 +203,90 @@ export async function salvarCorte(_: Estado, dados: FormData): Promise<Estado> {
   revalidatePath("/porcionados", "layout")
   return { ok: id ? "Corte atualizado." : "Corte cadastrado." }
 }
+
+// ---------------- Fatia 2: baixa pelas vendas, saídas e inventário cego ----------------
+
+// Proprietário: a partir de que dia as vendas do Gibar baixam o estoque de porções
+export async function salvarInicioBaixa(_: Estado, dados: FormData): Promise<Estado> {
+  const s = await obterSessao()
+  if (!s.casa || !ehGestor(s)) return { erro: "Só o administrador ou o proprietário define o início da baixa." }
+  const data = String(dados.get("baixa_desde") ?? "")
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return { erro: "Informe a data de início." }
+  const supabase = await createClient()
+  const { data: ligados, error } = await supabase.rpc("definir_inicio_baixa_porcionados", { p_estab: s.casa.id, p_data: data })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  const n = Number(ligados ?? 0)
+  return { ok: n ? `Início salvo. ${n} produto(s) ligado(s) pelo nome.` : "Início salvo." }
+}
+
+// Proprietário: produto do Gibar → prato ("" desfaz, "ignorar" = sem proteína)
+export async function vincularVenda(chave: string, _: Estado, dados: FormData): Promise<Estado> {
+  const s = await obterSessao()
+  if (!s.casa || !ehGestor(s)) return { erro: "Só o administrador ou o proprietário liga produtos a pratos." }
+  const v = String(dados.get("prato") ?? "")
+  if (v && v !== "ignorar" && !new RegExp(`^${UUID}$`).test(v)) return { erro: "Escolha um prato." }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("vincular_venda_prato", {
+    p_estab: s.casa.id, p_chave: chave, p_prato: v && v !== "ignorar" ? v : null, p_ignorar: v === "ignorar",
+  })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  return { ok: v === "ignorar" ? "Marcado como sem proteína." : v ? "Ligado." : "Ligação desfeita." }
+}
+
+// Cozinha ou nutrição: saída extraordinária
+export async function registrarSaida(_: Estado, dados: FormData): Promise<Estado> {
+  const s = await exigirFuncao(["cozinha", "nutricao"])
+  const corte = String(dados.get("corte") ?? "")
+  if (!new RegExp(`^${UUID}$`).test(corte)) return { erro: "Escolha o corte." }
+  const tipo = await controles([corte])
+  const quantidade = lerQtd(dados.get("quantidade"), tipo.get(corte))
+  if (!quantidade || Number.isNaN(quantidade)) {
+    return { erro: tipo.get(corte) === "peso" ? "Quantidade: use números em kg (ex.: 0,4)." : "Quantidade: use números inteiros (ex.: 2)." }
+  }
+  const motivo = String(dados.get("motivo") ?? "")
+  const observacao = opcional(dados.get("observacao"))
+  if (!observacao || observacao.length < 3) return { erro: "Explique a saída (o que houve, quem autorizou)." }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("registrar_saida_porcionados", {
+    p_estab: s.casa.id, p_corte: corte, p_quantidade: quantidade, p_motivo: motivo, p_observacao: observacao,
+  })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  return { ok: "Saída registrada." }
+}
+
+// Nutrição ou proprietário: cancela uma saída lançada por engano (fica registrada)
+export async function cancelarSaida(saida: string, _: Estado, dados: FormData): Promise<Estado> {
+  const motivo = opcional(dados.get("motivo"))
+  if (!motivo || motivo.length < 3) return { erro: "Informe o motivo do cancelamento." }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("cancelar_saida_porcionados", { p_saida: saida, p_motivo: motivo })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  return { ok: "Saída cancelada." }
+}
+
+// Inventário cego: todos os cortes, qtd_<corte> (kg nos cortes a peso)
+export async function registrarInventario(_: Estado, dados: FormData): Promise<Estado> {
+  const s = await exigirFuncao(["inventario"])
+  const vendasAte = String(dados.get("vendas_ate") ?? "")
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(vendasAte)) return { erro: "Diga até que dia de vendas esta contagem considera." }
+  const ids = [...dados.keys()].map((k) => new RegExp(`^qtd_(${UUID})$`).exec(k)?.[1]).filter((x): x is string => !!x)
+  const tipo = await controles(ids)
+  const itens: { corte_id: string; quantidade: number }[] = []
+  for (const id of ids) {
+    const q = lerQtd(dados.get(`qtd_${id}`), tipo.get(id))
+    if (q === null) return { erro: "Conte todos os cortes. Se não houver nenhum, digite 0." }
+    if (Number.isNaN(q)) return { erro: tipo.get(id) === "peso" ? "Cortes a peso: use kg (ex.: 1,85)." : "Porções e unidades: use números inteiros." }
+    itens.push({ corte_id: id, quantidade: q })
+  }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("registrar_inventario_porcionados", {
+    p_estab: s.casa.id, p_vendas_ate: vendasAte, p_itens: itens, p_observacao: opcional(dados.get("observacao")) ?? null,
+  })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  redirect("/porcionados/inventario?enviado=1")
+}

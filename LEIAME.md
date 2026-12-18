@@ -46,8 +46,15 @@ com o papel `setor` e não vê fichas, custos nem o estoque geral. Fluxo: o aço
 só o recebido entra no estoque de porções (Porções), em lotes com validade; as aparas ficam à parte.
 Quem registrou a produção nunca a confere. Os cortes ficam em Cortes (administrador ou proprietário), controlados por porção (gramatura fixa),
 por peso (costela desfiada, aparas do hambúrguer) ou por unidade (camarão), junto com a composição de cada
-prato (ex.: Ancho 800 g = 4 × Ancho 200 g). O cadastro de cada casa sai de um script em `supabase/dados/` (fora do git, como os demais). As fotos vão para o bucket privado `porcionados`. Baixa pelas vendas, inventário
-cego e auditoria vêm nas próximas etapas.
+prato (ex.: Ancho 800 g = 4 × Ancho 200 g). O cadastro de cada casa sai de um script em `supabase/dados/` (fora do git, como os demais). As fotos vão para o bucket privado `porcionados`. 
+
+Baixa pelas vendas, saídas e inventário cego (migração 0038): em **Baixa pelas vendas** o proprietário define a
+partir de que dia as vendas do Gibar baixam as porções e liga cada produto vendido a um prato (os de nome igual
+ligam sozinhos). A baixa é calculada na hora a partir de `vendas_produtos`, então reimportar um dia ou corrigir
+uma ligação refaz tudo. Cozinha e nutrição registram **Saídas de porções** (validade, perda, equipe, cortesia),
+com justificativa; nutrição ou proprietário cancelam com motivo. Quem tem a função inventário faz a contagem
+cega em **Inventário de porções**, sem ver o saldo; nutrição e gerência veem contado × esperado quando as
+vendas do dia considerado chegam. Auditoria em R$ e painel vêm na fatia 3.
 
 Testes locais: `testes/rodar.sh` (Postgres 16 descartável). Saída esperada: "TODOS OS TESTES PASSARAM", "CMV DE REFERÊNCIA OK", "CORREÇÕES 0005 OK", "CORREÇÕES 0006 OK", "SEED OK", "CATEGORIAS OK" e "RECEBIMENTO OK". O GitHub Actions roda os mesmos testes a cada envio.
 No Windows (com o PostgreSQL 16 instalado): `powershell -ExecutionPolicy Bypass -File testes\rodar.ps1` — termina com "TUDO OK" ou "TESTES FALHARAM".

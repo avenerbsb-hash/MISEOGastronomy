@@ -61,6 +61,9 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     ...(temFuncao(s, "acougue") ? [{ href: "/porcionados/producao", rotulo: "Produção do açougue" }] : []),
     ...(temFuncao(s, "nutricao") || custos ? [{ href: "/porcionados/conferencia", rotulo: "Conferência", contador: aConferir, aviso: "produções para conferir" }] : []),
     ...(temFuncao(s, "nutricao", "cozinha") || custos ? [{ href: "/porcionados", rotulo: "Porções" }] : []),
+    ...(temFuncao(s, "nutricao", "cozinha") || custos ? [{ href: "/porcionados/saidas", rotulo: "Saídas de porções" }] : []),
+    ...(temFuncao(s, "inventario", "nutricao") || custos ? [{ href: "/porcionados/inventario", rotulo: "Inventário de porções" }] : []),
+    ...(temFuncao(s, "nutricao") || custos ? [{ href: "/porcionados/vendas", rotulo: "Baixa pelas vendas" }] : []),
     ...(ehGestor(s) ? [{ href: "/porcionados/cortes", rotulo: "Cortes" }] : []),
   ]
   itens.push(...setor.filter((i) => !itens.some((j) => j.href === i.href)))

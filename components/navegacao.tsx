@@ -5,7 +5,7 @@ import { createPortal } from "react-dom"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  Beef, Bell, BookOpen, Boxes, Building2, ChefHat, ClipboardCheck, ClipboardList, Layers, Ruler, Store, Users, ChevronsLeft, ChevronsRight, House, Menu as IconeMenu, Package, PieChart, ShoppingCart, TrendingUp, X,
+  ArrowUpRight, Beef, Bell, BookOpen, ListChecks, Receipt, Boxes, Building2, ChefHat, ClipboardCheck, ClipboardList, Layers, Ruler, Store, Users, ChevronsLeft, ChevronsRight, House, Menu as IconeMenu, Package, PieChart, ShoppingCart, TrendingUp, X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { LogoMiseo } from "@/components/logo-miseo"
@@ -14,7 +14,7 @@ export type ItemMenu = { href: string; rotulo: string; contador?: number; aviso?
 
 const ICONES: Record<string, typeof House> = {
   "/inicio": House, "/cmv": PieChart, "/vendas": TrendingUp, "/fichas": BookOpen, "/subprodutos": ChefHat,
-  "/insumos": Package, "/pendencias": ShoppingCart, "/estoque": Boxes, "/estoque/contagem": ClipboardList, "/porcionados/producao": Beef, "/porcionados/conferencia": ClipboardCheck, "/porcionados": Layers, "/porcionados/cortes": Ruler,
+  "/insumos": Package, "/pendencias": ShoppingCart, "/estoque": Boxes, "/estoque/contagem": ClipboardList, "/porcionados/producao": Beef, "/porcionados/conferencia": ClipboardCheck, "/porcionados": Layers, "/porcionados/cortes": Ruler, "/porcionados/saidas": ArrowUpRight, "/porcionados/inventario": ListChecks, "/porcionados/vendas": Receipt,
   "/alertas": Bell, "/casa": Store, "/casas": Building2, "/usuarios": Users,
 }
 const CHAVE = "miseo_menu_recolhido"

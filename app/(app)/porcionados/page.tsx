@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { exigirFuncao, podeVerCustos, temFuncao } from "@/lib/sessao"
 import { dataCurta, hojeSP, numero } from "@/lib/formato"
@@ -16,13 +17,14 @@ export default async function EstoquePorcoes() {
   const s = await exigirFuncao(["nutricao", "cozinha"], true)
   const veAparas = temFuncao(s, "nutricao") || podeVerCustos(s)
   const supabase = await createClient()
-  const [estoque, lotes, aparas] = await Promise.all([
+  const [estoque, lotes, aparas, situacao] = await Promise.all([
     supabase.rpc("estoque_porcoes", { p_estab: s.casa.id }),
     supabase.rpc("lotes_porcoes_saldo", { p_estab: s.casa.id }),
     veAparas
       ? supabase.from("aparas_porcionados").select("id, peso_g, validade, recebido_em, destinacao, insumos(nome), producoes_porcionados(numero)")
           .eq("estabelecimento_id", s.casa.id).is("destinacao", null).order("validade")
       : null,
+    supabase.rpc("porcionados_situacao", { p_estab: s.casa.id }),
   ])
   if (estoque.error) return <p className="text-sm text-muted-foreground">O módulo de porcionados ainda não está ativo nesta base (migração 0037).</p>
   const linhas = (estoque.data ?? []) as Linha[]
@@ -32,13 +34,32 @@ export default async function EstoquePorcoes() {
   const totalPorcoes = linhas.filter((l) => l.controle === "porcao").reduce((a, l) => a + Number(l.quantidade), 0)
   const totalPeso = linhas.reduce((a, l) => a + Number(l.peso_g ?? 0), 0)
   const listaAparas = (aparas?.data ?? []) as unknown as Apara[]
+  const sit = ((situacao.data ?? []) as { baixa_desde: string | null; vendas_ate: string | null; produtos_sem_ligacao: number }[])[0]
+  const negativos = linhas.filter((l) => Number(l.quantidade) < 0)
 
   return (
     <div className="grid gap-5">
       <div>
         <h1 className="text-xl font-semibold">Estoque de porções</h1>
-        <p className="text-sm text-muted-foreground">O que a nutrição recebeu do açougue e está disponível para o serviço, por corte e lote (o que vence primeiro aparece primeiro).</p>
+        <p className="text-sm text-muted-foreground">
+          Recebido do açougue, menos as saídas e o que foi vendido, por corte e lote. O consumo sai do lote que vence primeiro.
+        </p>
       </div>
+      {situacao.error ? null : !sit?.baixa_desde ? (
+        <p className="rounded-md bg-muted px-3 py-2 text-sm">As vendas do Gibar ainda não baixam este estoque (falta definir o início em Baixa pelas vendas).</p>
+      ) : (
+        <p className="text-sm">
+          Vendas baixadas até <b>{sit.vendas_ate ? dataCurta(sit.vendas_ate) : "—"}</b> (chegam do Gibar às 11h do dia seguinte).
+          {Number(sit.produtos_sem_ligacao) > 0 ? (
+            <Link href="/porcionados/vendas" className="ml-1 font-semibold text-alta hover:underline">{numero(sit.produtos_sem_ligacao)} produto(s) vendido(s) sem ligação a prato.</Link>
+          ) : null}
+        </p>
+      )}
+      {negativos.length ? (
+        <p role="alert" className="rounded-md bg-alta-fundo px-3 py-2 text-sm text-alta">
+          Saldo negativo em {negativos.length} corte(s): saiu mais do que entrou. Confira se há produção sem conferência, venda ligada ao prato errado ou saída duplicada.
+        </p>
+      ) : null}
 
       {!linhas.length ? <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">Nada em estoque.</p> : (
         <div className="overflow-x-auto rounded-xl border">
@@ -49,7 +70,7 @@ export default async function EstoquePorcoes() {
             </thead>
             <tbody className="divide-y">
               {linhas.map((l) => (
-                <tr key={l.corte_id} className="align-top">
+                <tr key={l.corte_id} className={cn("align-top", Number(l.quantidade) < 0 && "bg-alta-fundo/40 text-alta")}>
                   <td className="px-3 py-2 font-medium">{nomeCorte({ nome: l.corte, gramatura_g: l.gramatura_g, controle: l.controle })}
                     {Number(l.vencidas) > 0 ? <span className="mt-0.5 block text-xs font-semibold text-alta">{qtd(l.vencidas, l.controle)} vencido(s)</span> : null}
                   </td>

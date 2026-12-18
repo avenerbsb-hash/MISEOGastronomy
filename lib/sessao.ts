@@ -111,6 +111,7 @@ export function inicioDoPapel(s: Sessao): string {
     if (s.funcoes.includes("nutricao")) return "/porcionados/conferencia"
     if (s.funcoes.includes("acougue")) return "/porcionados/producao"
     if (s.funcoes.includes("cozinha")) return "/porcionados"
+    if (s.funcoes.includes("inventario")) return "/porcionados/inventario"
     return "/sem-acesso"
   }
   if (s.papel === "contagem") return "/estoque/contagem"
