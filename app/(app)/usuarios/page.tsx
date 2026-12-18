@@ -6,7 +6,7 @@ import { dataHora } from "@/lib/formato"
 import { FormAcao, BotaoEnviar } from "@/components/form-acao"
 import { Campo, Entrada, Selecao } from "@/components/campos"
 import { cn } from "@/lib/utils"
-import { alternarUsuario, criarUsuario, salvarNiveis } from "./actions"
+import { alternarUsuario, criarUsuario, salvarFuncoes, salvarNiveis } from "./actions"
 
 export const metadata: Metadata = { title: "Usuários" }
 
@@ -17,6 +17,13 @@ const NIVEIS = [
   { valor: 4, papel: "gestor", nome: "4 · Proprietário", descricao: "Tudo na casa." },
 ] as const
 const NIVEL_DO_PAPEL: Record<string, number> = { contagem: 1, estoquista: 2, gerente: 3, gestor: 4 }
+// Funções por setor (0037): não incluem umas às outras e somam-se ao nível
+const FUNCOES_SETOR = [
+  { valor: "acougue", nome: "Açougue", descricao: "Registra o beneficiamento. Vê só as próprias produções." },
+  { valor: "nutricao", nome: "Nutrição", descricao: "Confere a produção, vê o estoque de porções e as aparas." },
+  { valor: "cozinha", nome: "Cozinha", descricao: "Vê as porções disponíveis para o serviço." },
+  { valor: "inventario", nome: "Inventário", descricao: "Contagem cega (próxima etapa)." },
+] as const
 
 type Usuario = {
   user_id: string; nome: string; email: string | null; admin: boolean; ativo: boolean; ultimo_acesso: string | null
@@ -29,8 +36,14 @@ export default async function Usuarios() {
   if (!s.casa) redirect("/sem-acesso")
   if (!s.admin) redirect(inicioDoPapel(s))
   const supabase = await createClient()
-  const { data, error } = await supabase.rpc("listar_usuarios_miseo")
+  const [{ data, error }, funcoesRes] = await Promise.all([
+    supabase.rpc("listar_usuarios_miseo"),
+    supabase.from("funcoes_usuario").select("user_id, estabelecimento_id, funcao"),
+  ])
   const usuarios = (data ?? []) as Usuario[]
+  const comFuncoes = !funcoesRes.error
+  const funcoesDe = new Set(((funcoesRes.data ?? []) as { user_id: string; estabelecimento_id: string; funcao: string }[])
+    .map((f) => `${f.user_id}|${f.estabelecimento_id}|${f.funcao}`))
 
   return (
     <div className="grid gap-5">
@@ -47,6 +60,22 @@ export default async function Usuarios() {
           </li>
         ))}
       </ul>
+      {comFuncoes ? (
+        <div className="grid gap-2">
+          <p className="text-sm text-muted-foreground">
+            Funções por setor (proteínas porcionadas): cada função dá acesso só à parte daquele setor e não inclui as outras.
+            Quem tem só funções numa casa não vê fichas, custos nem estoque geral. Quem registra uma produção nunca a confere.
+          </p>
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {FUNCOES_SETOR.map((f) => (
+              <li key={f.valor} className="rounded-xl border border-dashed px-3 py-2.5">
+                <div className="font-semibold">{f.nome}</div>
+                <div className="text-sm text-muted-foreground">{f.descricao}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <section className="grid gap-3 rounded-xl border p-4">
         <h2 className="text-base font-semibold">Novo usuário</h2>
@@ -71,8 +100,26 @@ export default async function Usuarios() {
                   <span><span className="block text-sm font-medium">{n.nome}</span><span className="block text-xs text-muted-foreground">{n.descricao}</span></span>
                 </label>
               ))}
+              {comFuncoes ? (
+                <label className="flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border border-dashed px-3 py-2 has-[:checked]:border-foreground has-[:checked]:bg-muted">
+                  <input type="radio" name="nivel" value={0} className="mt-1" />
+                  <span><span className="block text-sm font-medium">Sem nível</span><span className="block text-xs text-muted-foreground">Só as funções do setor marcadas abaixo.</span></span>
+                </label>
+              ) : null}
             </div>
           </fieldset>
+          {comFuncoes ? (
+            <fieldset className="grid gap-2">
+              <legend className="mb-1 text-sm font-medium">Funções do setor (opcional)</legend>
+              <div className="flex flex-wrap gap-2">
+                {FUNCOES_SETOR.map((f) => (
+                  <label key={f.valor} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm has-[:checked]:border-foreground has-[:checked]:bg-muted">
+                    <input type="checkbox" name="funcoes" value={f.valor} /> {f.nome}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
           <div><BotaoEnviar className="h-11 px-5" enviando="Criando…">Criar usuário</BotaoEnviar></div>
         </FormAcao>
       </section>
@@ -102,7 +149,7 @@ export default async function Usuarios() {
                         {s.casas.map((c) => (
                           <label key={c.id} className="grid gap-1 text-xs text-muted-foreground">{c.nome}
                             <Selecao name={`nivel_${c.id}`} defaultValue={String(nivelEm.get(c.id) ?? 0)} className="h-10 text-sm">
-                              <option value="0">Sem acesso</option>
+                              <option value="0">{comFuncoes ? "Sem nível" : "Sem acesso"}</option>
                               {NIVEIS.map((n) => <option key={n.valor} value={n.valor}>{n.nome}</option>)}
                             </Selecao>
                           </label>
@@ -111,6 +158,34 @@ export default async function Usuarios() {
                       <div><BotaoEnviar variant="outline" className="h-10 px-4">Salvar acessos</BotaoEnviar></div>
                     </FormAcao>
                   )}
+                  {!u.admin && comFuncoes ? (
+                    <details className="rounded-lg border px-3 py-2">
+                      <summary className="cursor-pointer text-sm font-medium">
+                        Funções do setor
+                        <span className="ml-2 font-normal text-muted-foreground">
+                          {s.casas.flatMap((c) => FUNCOES_SETOR.filter((f) => funcoesDe.has(`${u.user_id}|${c.id}|${f.valor}`)).map((f) => `${f.nome} (${c.nome})`)).join(", ") || "nenhuma"}
+                        </span>
+                      </summary>
+                      <FormAcao acao={salvarFuncoes.bind(null, u.user_id)} limparAoSalvar={false} className="mt-2 gap-2">
+                        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                          {s.casas.map((c) => (
+                            <fieldset key={c.id} className="grid gap-1 rounded-lg border px-3 py-2">
+                              <legend className="px-1 text-xs text-muted-foreground">{c.nome}</legend>
+                              <input type="hidden" name={`casa_${c.id}`} value="1" />
+                              <div className="flex flex-wrap gap-x-3 gap-y-1">
+                                {FUNCOES_SETOR.map((f) => (
+                                  <label key={f.valor} className="flex min-h-9 items-center gap-1.5 text-sm">
+                                    <input type="checkbox" name={`funcao_${c.id}`} value={f.valor} defaultChecked={funcoesDe.has(`${u.user_id}|${c.id}|${f.valor}`)} /> {f.nome}
+                                  </label>
+                                ))}
+                              </div>
+                            </fieldset>
+                          ))}
+                        </div>
+                        <div><BotaoEnviar variant="outline" className="h-10 px-4">Salvar funções</BotaoEnviar></div>
+                      </FormAcao>
+                    </details>
+                  ) : null}
                 </li>
               )
             })}

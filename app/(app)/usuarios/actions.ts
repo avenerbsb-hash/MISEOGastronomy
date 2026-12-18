@@ -5,7 +5,7 @@ import { z } from "zod"
 import { createClient as clienteSemSessao } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
 import { supabaseKey, supabaseUrl } from "@/lib/supabase/env"
-import { obterSessao } from "@/lib/sessao"
+import { FUNCOES, obterSessao, type Funcao } from "@/lib/sessao"
 import { traduzirErro } from "@/lib/erros"
 import type { Estado } from "@/components/form-acao"
 
@@ -20,8 +20,13 @@ const esquemaNovo = z.object({
   email: z.string().trim().toLowerCase().email("E-mail inválido."),
   senha: z.string().min(8, "A senha provisória precisa ter pelo menos 8 caracteres."),
   casa: z.string().min(1, "Escolha a casa."),
-  nivel: z.coerce.number().int().min(1, "Escolha o nível.").max(4),
+  nivel: z.coerce.number().int().min(0, "Escolha o nível.").max(4),
 })
+
+// Funções por setor marcadas no formulário (valores conhecidos apenas)
+function funcoesMarcadas(dados: FormData, campo: string): Funcao[] {
+  return dados.getAll(campo).map(String).filter((f): f is Funcao => (FUNCOES as string[]).includes(f))
+}
 
 // Cria o login pelo cadastro oficial do Supabase Auth (sem chave secreta) e define nome e nível
 export async function criarUsuario(_: Estado, dados: FormData): Promise<Estado> {
@@ -30,6 +35,8 @@ export async function criarUsuario(_: Estado, dados: FormData): Promise<Estado> 
     nome: dados.get("nome"), email: dados.get("email"), senha: dados.get("senha"), casa: dados.get("casa"), nivel: dados.get("nivel"),
   })
   if (!v.success) return { erro: v.error.issues[0].message }
+  const funcoes = funcoesMarcadas(dados, "funcoes")
+  if (v.data.nivel === 0 && !funcoes.length) return { erro: "Sem nível na casa, marque pelo menos uma função do setor." }
   const casas = v.data.casa === "todas" ? s.casas.map((c) => c.id) : [v.data.casa]
   if (!casas.every((id) => s.casas.some((c) => c.id === id))) return { erro: "Casa inválida." }
 
@@ -44,8 +51,14 @@ export async function criarUsuario(_: Estado, dados: FormData): Promise<Estado> 
   const perfil = await supabase.rpc("salvar_perfil_miseo", { p_user: novo.id, p_nome: v.data.nome, p_ativo: true })
   if (perfil.error) return { erro: traduzirErro(perfil.error) }
   for (const casa of casas) {
-    const r = await supabase.rpc("definir_acesso_nivel", { p_user: novo.id, p_estab: casa, p_nivel: v.data.nivel })
-    if (r.error) return { erro: traduzirErro(r.error) }
+    if (funcoes.length) {
+      const f = await supabase.rpc("definir_funcoes", { p_user: novo.id, p_estab: casa, p_funcoes: funcoes })
+      if (f.error) return { erro: traduzirErro(f.error) }
+    }
+    if (v.data.nivel > 0) {
+      const r = await supabase.rpc("definir_acesso_nivel", { p_user: novo.id, p_estab: casa, p_nivel: v.data.nivel })
+      if (r.error) return { erro: traduzirErro(r.error) }
+    }
   }
   revalidatePath("/usuarios")
   return data.session
@@ -67,6 +80,19 @@ export async function salvarNiveis(userId: string, _: Estado, dados: FormData): 
   }
   revalidatePath("/usuarios")
   return { ok: "Acessos salvos." }
+}
+
+// Funções por setor em cada casa (funcao_<casa>, várias). Desmarcar todas tira as funções da casa.
+export async function salvarFuncoes(userId: string, _: Estado, dados: FormData): Promise<Estado> {
+  const s = await exigirAdmin()
+  const supabase = await createClient()
+  for (const c of s.casas) {
+    if (dados.get(`casa_${c.id}`) == null) continue
+    const r = await supabase.rpc("definir_funcoes", { p_user: userId, p_estab: c.id, p_funcoes: funcoesMarcadas(dados, `funcao_${c.id}`) })
+    if (r.error) return { erro: traduzirErro(r.error) }
+  }
+  revalidatePath("/usuarios")
+  return { ok: "Funções salvas." }
 }
 
 // Ativar / desativar (desativado não entra em nenhuma casa; nada é apagado)

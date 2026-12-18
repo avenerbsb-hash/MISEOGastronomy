@@ -5,7 +5,7 @@ import { createPortal } from "react-dom"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  Bell, BookOpen, Boxes, Building2, ChefHat, ClipboardList, Store, Users, ChevronsLeft, ChevronsRight, House, Menu as IconeMenu, Package, PieChart, ShoppingCart, TrendingUp, X,
+  Beef, Bell, BookOpen, Boxes, Building2, ChefHat, ClipboardCheck, ClipboardList, Layers, Ruler, Store, Users, ChevronsLeft, ChevronsRight, House, Menu as IconeMenu, Package, PieChart, ShoppingCart, TrendingUp, X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { LogoMiseo } from "@/components/logo-miseo"
@@ -14,16 +14,19 @@ export type ItemMenu = { href: string; rotulo: string; contador?: number; aviso?
 
 const ICONES: Record<string, typeof House> = {
   "/inicio": House, "/cmv": PieChart, "/vendas": TrendingUp, "/fichas": BookOpen, "/subprodutos": ChefHat,
-  "/insumos": Package, "/pendencias": ShoppingCart, "/estoque": Boxes, "/estoque/contagem": ClipboardList, "/alertas": Bell, "/casa": Store, "/casas": Building2, "/usuarios": Users,
+  "/insumos": Package, "/pendencias": ShoppingCart, "/estoque": Boxes, "/estoque/contagem": ClipboardList, "/porcionados/producao": Beef, "/porcionados/conferencia": ClipboardCheck, "/porcionados": Layers, "/porcionados/cortes": Ruler,
+  "/alertas": Bell, "/casa": Store, "/casas": Building2, "/usuarios": Users,
 }
 const CHAVE = "miseo_menu_recolhido"
 
 function Itens({ itens, recolhido, aoEscolher }: { itens: ItemMenu[]; recolhido: boolean; aoEscolher?: () => void }) {
   const atual = usePathname()
+  // ativo: o item de endereço mais longo que contém a página (/porcionados não acende em /porcionados/producao)
+  const ativoHref = itens.map((i) => i.href).filter((h) => atual === h || atual.startsWith(h + "/")).sort((x, y) => y.length - x.length)[0]
   return (
     <nav aria-label="Menu principal" className="grid gap-1">
       {itens.map((i) => {
-        const ativo = atual === i.href || atual.startsWith(i.href + "/")
+        const ativo = i.href === ativoHref
         const Icone = ICONES[i.href] ?? House
         return (
           <Link key={i.href} href={i.href} onClick={aoEscolher} aria-current={ativo ? "page" : undefined}

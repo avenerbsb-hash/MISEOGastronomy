@@ -1,4 +1,4 @@
-import { ehGestor, obterSessao, podeVerCustos } from "@/lib/sessao"
+import { ehGestor, obterSessao, podeVerCustos, temFuncao } from "@/lib/sessao"
 import { createClient } from "@/lib/supabase/server"
 import { SeletorCasa } from "@/components/seletor-casa"
 import { MenuCelular, MenuLateral, type ItemMenu } from "@/components/navegacao"
@@ -14,7 +14,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   const supabase = await createClient()
   const custos = podeVerCustos(s)
   // as três leituras do menu saem juntas
-  const [aceite, conferencias, contagem] = await Promise.all([
+  const [aceite, conferencias, contagem, producoes] = await Promise.all([
     // aceite dos Termos e da Privacidade (0029); sem a migração, segue sem pedir
     supabase.from("aceites_termos").select("id").eq("user_id", s.userId).eq("versao", VERSAO_TERMOS).limit(1),
     // compras esperando conferência na casa (número no menu)
@@ -25,6 +25,10 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     s.casa && (ehGestor(s) || s.papel === "gerente" || s.papel === "estoquista")
       ? supabase.from("contagens_estoque").select("pedido_emitido_em")
           .eq("estabelecimento_id", s.casa.id).order("data", { ascending: false }).order("criado_em", { ascending: false }).limit(1)
+      : null,
+    // produções do açougue aguardando conferência (0037): número no menu da nutrição
+    s.casa && temFuncao(s, "nutricao")
+      ? supabase.from("producoes_porcionados").select("id", { count: "exact", head: true }).eq("estabelecimento_id", s.casa.id).eq("status", "aguardando")
       : null,
   ])
   if (!aceite.error && !aceite.data?.length) return <AceiteTermos nome={s.nome} acao={aceitarTermos} sair={sair} />
@@ -49,7 +53,17 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     : s.papel === "gerente" ? [{ href: "/cmv", rotulo: "CMV" }, { href: "/vendas", rotulo: "Vendas" }, { href: "/fichas", rotulo: "Fichas técnicas" }, { href: "/estoque", rotulo: "Estoque", contador: pedidoPendente, aviso: avisoEstoque }]
     : s.papel === "contagem" ? [{ href: "/estoque/contagem", rotulo: "Contagem" }]
     : s.papel === "estoquista" ? [{ href: "/estoque", rotulo: "Estoque", contador: pedidoPendente, aviso: avisoEstoque }]
+    : s.papel === "setor" ? []
     : [{ href: "/subprodutos", rotulo: "Preparos e bases" }, { href: "/fichas", rotulo: "Fichas técnicas" }]
+  // Proteínas porcionadas (0037): cada setor vê só a sua parte; a gerência acompanha a conferência e o estoque
+  const aConferir = producoes?.count ?? 0
+  const setor: ItemMenu[] = [
+    ...(temFuncao(s, "acougue") ? [{ href: "/porcionados/producao", rotulo: "Produção do açougue" }] : []),
+    ...(temFuncao(s, "nutricao") || custos ? [{ href: "/porcionados/conferencia", rotulo: "Conferência", contador: aConferir, aviso: "produções para conferir" }] : []),
+    ...(temFuncao(s, "nutricao", "cozinha") || custos ? [{ href: "/porcionados", rotulo: "Porções" }] : []),
+    ...(ehGestor(s) ? [{ href: "/porcionados/cortes", rotulo: "Cortes" }] : []),
+  ]
+  itens.push(...setor.filter((i) => !itens.some((j) => j.href === i.href)))
 
   return (
     <div className="flex min-h-dvh">

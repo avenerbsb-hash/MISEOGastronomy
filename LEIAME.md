@@ -37,6 +37,18 @@ Ele nasce sem senha; para liberar, no SQL Editor: `alter role powerbi_leitura wi
 PostgreSQL, servidor = host do *Session pooler* (Supabase → Connect) com `:5432`, banco `postgres`,
 usuário `powerbi_leitura.<id-do-projeto>`, modo Importar.
 
+### Proteínas porcionadas e funções por setor (migração 0037)
+
+A `0037_porcionados.sql` cria as funções por setor (açougue, nutrição, cozinha, inventário), que o
+administrador marca em Usuários e que não incluem umas às outras. Quem tem só funções numa casa entra
+com o papel `setor` e não vê fichas, custos nem o estoque geral. Fluxo: o açougue registra a produção
+(Produção do açougue) → a nutrição confere corte a corte (Conferência), pede reconferência ou recusa →
+só o recebido entra no estoque de porções (Porções), em lotes com validade; as aparas ficam à parte.
+Quem registrou a produção nunca a confere. Os cortes ficam em Cortes (administrador ou proprietário), controlados por porção (gramatura fixa),
+por peso (costela desfiada, aparas do hambúrguer) ou por unidade (camarão), junto com a composição de cada
+prato (ex.: Ancho 800 g = 4 × Ancho 200 g). O cadastro de cada casa sai de um script em `supabase/dados/` (fora do git, como os demais). As fotos vão para o bucket privado `porcionados`. Baixa pelas vendas, inventário
+cego e auditoria vêm nas próximas etapas.
+
 Testes locais: `testes/rodar.sh` (Postgres 16 descartável). Saída esperada: "TODOS OS TESTES PASSARAM", "CMV DE REFERÊNCIA OK", "CORREÇÕES 0005 OK", "CORREÇÕES 0006 OK", "SEED OK", "CATEGORIAS OK" e "RECEBIMENTO OK". O GitHub Actions roda os mesmos testes a cada envio.
 No Windows (com o PostgreSQL 16 instalado): `powershell -ExecutionPolicy Bypass -File testes\rodar.ps1` — termina com "TUDO OK" ou "TESTES FALHARAM".
 `ferramentas/` tem o leitor do PDF do xFácil e as regras de agrupamento usadas para gerar o seed.

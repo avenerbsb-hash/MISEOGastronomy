@@ -1,0 +1,205 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
+import { createClient } from "@/lib/supabase/server"
+import { ehGestor, exigirFuncao, obterSessao } from "@/lib/sessao"
+import { traduzirErro } from "@/lib/erros"
+import { decimal, opcional } from "@/lib/esquemas"
+import type { Estado } from "@/components/form-acao"
+
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+const LIMITE_FOTO = 5 * 1024 * 1024
+const TIPOS_FOTO: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }
+
+// "1,5" kg → 1500 g; vazio → null; inválido → NaN
+function kgParaG(v: FormDataEntryValue | null): number | null {
+  const t = opcional(v)
+  if (t === undefined) return null
+  const r = decimal.safeParse(t)
+  return r.success && r.data >= 0 ? Math.round(r.data * 1000) : NaN
+}
+
+function inteiro(v: FormDataEntryValue | null): number | null {
+  const t = String(v ?? "").trim()
+  if (!t) return null
+  return /^\d+$/.test(t) ? Number(t) : NaN
+}
+
+// Tipo de controle de cada corte (porção, peso ou unidade)
+async function controles(ids: string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map()
+  const supabase = await createClient()
+  const { data } = await supabase.from("cortes_porcionados").select("id, controle").in("id", ids)
+  return new Map(((data ?? []) as { id: string; controle: string }[]).map((c) => [c.id, c.controle]))
+}
+
+// Valor digitado → quantidade guardada: peso em kg vira gramas; porção e unidade são inteiras
+function lerQtd(v: FormDataEntryValue | null, controle: string | undefined): number | null {
+  if (controle === "peso") return kgParaG(v)
+  return inteiro(v)
+}
+
+// Quantidade e pesagem por corte: qtd_<corte> e peso_<corte> (kg). Em branco = não produzido.
+async function lerItensProducao(dados: FormData): Promise<{ itens: { corte_id: string; quantidade: number; peso_total_g: number | null }[]; erro?: string }> {
+  const itens: { corte_id: string; quantidade: number; peso_total_g: number | null }[] = []
+  const ids = [...dados.keys()].map((k) => new RegExp(`^qtd_(${UUID})$`).exec(k)?.[1]).filter((x): x is string => !!x)
+  const tipo = await controles(ids)
+  for (const id of ids) {
+    const quantidade = lerQtd(dados.get(`qtd_${id}`), tipo.get(id))
+    if (quantidade === null || quantidade === 0) continue
+    if (Number.isNaN(quantidade)) {
+      return { itens, erro: tipo.get(id) === "peso" ? "Peso: use números em kg (ex.: 1,85)." : "Porções e unidades: use números inteiros (ex.: 25)." }
+    }
+    const peso = tipo.get(id) === "peso" ? null : kgParaG(dados.get(`peso_${id}`))
+    if (Number.isNaN(peso)) return { itens, erro: "Pesagem: use números em kg (ex.: 5 ou 4,8)." }
+    itens.push({ corte_id: id, quantidade, peso_total_g: peso || null })
+  }
+  if (!itens.length) return { itens, erro: "Informe a quantidade de pelo menos um corte." }
+  return { itens }
+}
+
+// Envia as fotos escolhidas para <casa>/<produção>/ e registra cada uma
+async function enviarFotosDoForm(casa: string, producao: string, dados: FormData): Promise<string | null> {
+  const fotos = dados.getAll("fotos").filter((f): f is File => f instanceof File && f.size > 0)
+  if (!fotos.length) return null
+  const supabase = await createClient()
+  for (const [i, f] of fotos.entries()) {
+    const ext = TIPOS_FOTO[f.type]
+    if (!ext) return `${f.name}: envie foto em JPG, PNG ou WEBP.`
+    if (f.size > LIMITE_FOTO) return `${f.name}: a foto deve ter até 5 MB.`
+    const caminho = `${casa}/${producao}/${Date.now()}-${i}.${ext}`
+    const { error } = await supabase.storage.from("porcionados").upload(caminho, f, { contentType: f.type, upsert: false })
+    if (error) return error.message.includes("Bucket not found") ? "O armazenamento de fotos ainda não está ativo (migração 0037)." : `Não foi possível enviar a foto: ${error.message}`
+    const r = await supabase.rpc("registrar_foto_porcionados", { p_producao: producao, p_caminho: caminho })
+    if (r.error) return traduzirErro(r.error)
+  }
+  return null
+}
+
+// Açougue: registra o beneficiamento finalizado (vai para a conferência da nutrição)
+export async function registrarProducao(_: Estado, dados: FormData): Promise<Estado> {
+  const s = await exigirFuncao(["acougue"])
+  const { itens, erro } = await lerItensProducao(dados)
+  if (erro) return { erro }
+  const validade = String(dados.get("validade") ?? "")
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(validade)) return { erro: "Informe a validade." }
+  const pesoBruto = kgParaG(dados.get("peso_bruto"))
+  const aparas = kgParaG(dados.get("aparas"))
+  if (Number.isNaN(pesoBruto) || Number.isNaN(aparas)) return { erro: "Pesos: use números em kg (ex.: 12 ou 0,8)." }
+  const insumo = opcional(dados.get("insumo_id"))
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("registrar_producao_porcionados", {
+    p_estab: s.casa.id, p_insumo: insumo ?? null, p_lote_origem: opcional(dados.get("lote_origem")) ?? null,
+    p_peso_bruto_g: pesoBruto, p_validade: validade, p_aparas_g: aparas ?? 0, p_itens: itens,
+    p_obs: opcional(dados.get("observacao")) ?? null,
+  })
+  if (error) return { erro: traduzirErro(error) }
+  const erroFoto = await enviarFotosDoForm(s.casa.id, data as string, dados)
+  revalidatePath("/", "layout")
+  if (erroFoto) return { erro: `Produção registrada, mas a foto não foi: ${erroFoto}` }
+  redirect("/porcionados/producao?registrada=1")
+}
+
+// Açougue: corrige a própria produção quando a nutrição pede reconferência
+export async function corrigirProducao(producao: string, _: Estado, dados: FormData): Promise<Estado> {
+  await exigirFuncao(["acougue"])
+  const { itens, erro } = await lerItensProducao(dados)
+  if (erro) return { erro }
+  const aparas = kgParaG(dados.get("aparas"))
+  if (Number.isNaN(aparas)) return { erro: "Aparas: use números em kg (ex.: 0,8)." }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("corrigir_producao_porcionados", {
+    p_producao: producao, p_itens: itens, p_aparas_g: aparas ?? 0, p_obs: opcional(dados.get("observacao")) ?? null,
+  })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/", "layout")
+  redirect("/porcionados/producao?corrigida=1")
+}
+
+// Nutrição: confere item a item (rec_<item>, nc_<item>), aparas recebidas e parecer
+export async function conferirProducao(producao: string, _: Estado, dados: FormData): Promise<Estado> {
+  const s = await exigirFuncao(["nutricao"])
+  const supabase = await createClient()
+  // tipo de controle de cada item da produção (peso é digitado em kg)
+  const { data: linhas } = await supabase.from("producao_porcionados_itens").select("id, cortes_porcionados(controle)").eq("producao_id", producao)
+  const tipo = new Map(((linhas ?? []) as unknown as { id: string; cortes_porcionados: { controle: string } | null }[])
+    .map((l) => [l.id, l.cortes_porcionados?.controle]))
+  const itens: { item_id: string; recebida: number; nao_conformidade: string | null }[] = []
+  for (const k of [...dados.keys()]) {
+    const m = new RegExp(`^rec_(${UUID})$`).exec(k)
+    if (!m) continue
+    const n = lerQtd(dados.get(k), tipo.get(m[1]))
+    if (n === null) return { erro: "Informe a quantidade recebida de todos os cortes (0 se não recebeu)." }
+    if (Number.isNaN(n)) return { erro: tipo.get(m[1]) === "peso" ? "Recebido: use números em kg (ex.: 1,85)." : "Recebido: use números inteiros." }
+    itens.push({ item_id: m[1], recebida: n, nao_conformidade: opcional(dados.get(`nc_${m[1]}`)) ?? null })
+  }
+  const aparas = kgParaG(dados.get("aparas_recebidas"))
+  if (Number.isNaN(aparas)) return { erro: "Aparas: use números em kg (ex.: 0,8)." }
+  const erroFoto = await enviarFotosDoForm(s.casa.id, producao, dados)
+  if (erroFoto) return { erro: erroFoto }
+  const { error } = await supabase.rpc("conferir_producao_porcionados", {
+    p_producao: producao, p_itens: itens, p_aparas_recebidas_g: aparas, p_parecer: opcional(dados.get("parecer")) ?? null,
+  })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/", "layout")
+  redirect("/porcionados/conferencia?conferida=1")
+}
+
+export async function pedirReconferencia(producao: string, _: Estado, dados: FormData): Promise<Estado> {
+  await exigirFuncao(["nutricao"])
+  const motivo = opcional(dados.get("motivo"))
+  if (!motivo) return { erro: "Diga o que precisa ser reconferido." }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("solicitar_reconferencia_porcionados", { p_producao: producao, p_motivo: motivo })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/", "layout")
+  redirect("/porcionados/conferencia?reconferencia=1")
+}
+
+export async function recusarProducao(producao: string, _: Estado, dados: FormData): Promise<Estado> {
+  await exigirFuncao(["nutricao"])
+  const motivo = opcional(dados.get("motivo"))
+  if (!motivo) return { erro: "Informe o motivo da recusa." }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("recusar_producao_porcionados", { p_producao: producao, p_motivo: motivo })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/", "layout")
+  redirect("/porcionados/conferencia?recusada=1")
+}
+
+// Fotos avulsas (açougue na própria produção; nutrição em qualquer produção da casa)
+export async function anexarFotos(producao: string, _: Estado, dados: FormData): Promise<Estado> {
+  const s = await exigirFuncao(["acougue", "nutricao"])
+  const erro = await enviarFotosDoForm(s.casa.id, producao, dados)
+  if (erro) return { erro }
+  revalidatePath(`/porcionados/conferencia/${producao}`)
+  revalidatePath(`/porcionados/producao/${producao}`)
+  return { ok: "Fotos anexadas." }
+}
+
+// Cortes: administrador (todas as casas ou uma) e proprietário (só a casa dele)
+export async function salvarCorte(_: Estado, dados: FormData): Promise<Estado> {
+  const s = await obterSessao()
+  if (!s.casa || !ehGestor(s)) return { erro: "Só o administrador ou o proprietário cadastra cortes." }
+  const nome = opcional(dados.get("nome"))
+  if (!nome) return { erro: "Informe o nome do corte (ex.: Bife de filé)." }
+  const controle = String(dados.get("controle") ?? "porcao")
+  if (!["porcao", "peso", "unidade"].includes(controle)) return { erro: "Escolha como o corte é controlado." }
+  const textoG = opcional(dados.get("gramatura"))
+  const g = textoG && controle !== "peso" ? decimal.safeParse(textoG) : null
+  if (g && (!g.success || g.data <= 0)) return { erro: "Gramatura: use números em gramas (ex.: 200)." }
+  if (controle === "porcao" && !g) return { erro: "Informe a gramatura da porção em gramas (ex.: 200)." }
+  const gramatura = g?.success ? g.data : null
+  const escopo = String(dados.get("escopo") ?? "casa")
+  if (escopo === "todas" && !s.admin) return { erro: "Só o administrador cadastra cortes para todas as casas." }
+  const id = opcional(dados.get("id"))
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("salvar_corte", {
+    p_id: id ?? null, p_nome: nome, p_gramatura_g: gramatura, p_insumo: opcional(dados.get("insumo_id")) ?? null,
+    p_estab: escopo === "todas" ? null : s.casa.id, p_ativo: dados.get("ativo") !== "nao", p_controle: controle,
+  })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  return { ok: id ? "Corte atualizado." : "Corte cadastrado." }
+}

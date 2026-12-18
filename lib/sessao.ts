@@ -4,7 +4,10 @@ import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 
-export type Papel = "admin" | "gestor" | "gerente" | "producao" | "estoquista" | "contagem"
+export type Papel = "admin" | "gestor" | "gerente" | "producao" | "estoquista" | "contagem" | "setor"
+// Funções por setor (0037): não hierárquicas, somam-se ao nível. "setor" = só funções, sem nível na casa.
+export type Funcao = "acougue" | "nutricao" | "cozinha" | "inventario"
+export const FUNCOES: Funcao[] = ["acougue", "nutricao", "cozinha", "inventario"]
 export type Casa = { id: string; nome: string; papel: Papel; logo: string | null }
 export type Sessao = {
   userId: string
@@ -14,6 +17,7 @@ export type Sessao = {
   casas: Casa[]
   casa: Casa | null        // casa selecionada no topo
   papel: Papel | null      // papel na casa selecionada
+  funcoes: Funcao[]        // funções por setor na casa selecionada (administrador: todas)
 }
 
 export const COOKIE_CASA = "miseo_casa"
@@ -55,6 +59,14 @@ export const obterSessao = cache(async (): Promise<Sessao> => {
   const escolhida = (await cookies()).get(COOKIE_CASA)?.value
   const casa = casas.find((c) => c.id === escolhida) ?? casas[0] ?? null
 
+  // funções por setor na casa (0037); sem a migração, nenhuma
+  let funcoes: Funcao[] = []
+  if (casa && admin) funcoes = [...FUNCOES]
+  else if (casa) {
+    const { data, error } = await supabase.from("funcoes_usuario").select("funcao").eq("user_id", user.id).eq("estabelecimento_id", casa.id)
+    if (!error) funcoes = (data ?? []).map((f) => f.funcao as Funcao).filter((f) => FUNCOES.includes(f))
+  }
+
   return {
     userId: user.id,
     email: user.email ?? "",
@@ -63,6 +75,7 @@ export const obterSessao = cache(async (): Promise<Sessao> => {
     casas,
     casa,
     papel: casa?.papel ?? null,
+    funcoes,
   }
 })
 
@@ -94,6 +107,12 @@ export async function exigirCustos(): Promise<Sessao & { casa: Casa }> {
 
 // Tela inicial de cada papel: contagem só conta; estoquista vê o pedido e conta
 export function inicioDoPapel(s: Sessao): string {
+  if (s.papel === "setor") {
+    if (s.funcoes.includes("nutricao")) return "/porcionados/conferencia"
+    if (s.funcoes.includes("acougue")) return "/porcionados/producao"
+    if (s.funcoes.includes("cozinha")) return "/porcionados"
+    return "/sem-acesso"
+  }
   if (s.papel === "contagem") return "/estoque/contagem"
   if (s.papel === "estoquista") return "/estoque"
   if (s.papel === "gerente") return "/cmv"
@@ -104,12 +123,26 @@ export function inicioDoPapel(s: Sessao): string {
 export async function exigirProducao(): Promise<Sessao & { casa: Casa }> {
   const s = await obterSessao()
   if (!s.casa) redirect("/sem-acesso")
-  if (s.papel === "contagem" || s.papel === "estoquista") redirect(inicioDoPapel(s))
+  if (s.papel === "contagem" || s.papel === "estoquista" || s.papel === "setor") redirect(inicioDoPapel(s))
   return s as Sessao & { casa: Casa }
 }
 
+// Acesso geral da casa (qualquer nível); quem é só de um setor volta para a sua tela
 export async function exigirCasa(): Promise<Sessao & { casa: Casa }> {
   const s = await obterSessao()
   if (!s.casa) redirect("/sem-acesso")
+  if (s.papel === "setor") redirect(inicioDoPapel(s))
+  return s as Sessao & { casa: Casa }
+}
+
+export function temFuncao(s: Sessao, ...funcoes: Funcao[]): boolean {
+  return funcoes.some((f) => s.funcoes.includes(f))
+}
+
+// Telas de um setor: entra quem tem uma das funções (com gerencia = true, também nível 3 Gerência e acima)
+export async function exigirFuncao(funcoes: Funcao[], gerencia = false): Promise<Sessao & { casa: Casa }> {
+  const s = await obterSessao()
+  if (!s.casa) redirect("/sem-acesso")
+  if (!temFuncao(s, ...funcoes) && !(gerencia && podeVerCustos(s))) redirect(inicioDoPapel(s))
   return s as Sessao & { casa: Casa }
 }
