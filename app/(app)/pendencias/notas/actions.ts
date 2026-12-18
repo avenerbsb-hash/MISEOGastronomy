@@ -69,11 +69,19 @@ async function buscarVinculos(supabase: Supabase, fornecedorId: string | null, d
   return vinculos
 }
 
-// Casas em que esta nota já foi importada
-async function casasComNota(supabase: Supabase, chave: string): Promise<Set<string>> {
+// Casas em que esta nota já foi importada. "incompletas": a importação parou antes de lançar o preço
+// de alguma conversão (linha pendente, com insumo e sem motivo); importar de novo só conclui esses preços.
+async function casasComNota(supabase: Supabase, chave: string): Promise<{ feitas: Set<string>; incompletas: Set<string> }> {
   const { data } = await supabase
-    .from("itens_importacao").select("estabelecimento_id").eq("lote_importacao", loteDaNota(chave))
-  return new Set((data ?? []).map((l) => l.estabelecimento_id as string))
+    .from("itens_importacao").select("estabelecimento_id, status, insumo_id, motivo_pendencia").eq("lote_importacao", loteDaNota(chave))
+  const feitas = new Set<string>()
+  const incompletas = new Set<string>()
+  for (const l of data ?? []) {
+    const estab = l.estabelecimento_id as string
+    feitas.add(estab)
+    if (l.status === "pendente" && l.insumo_id && !l.motivo_pendencia) incompletas.add(estab)
+  }
+  return { feitas, incompletas }
 }
 
 function lerArquivos(arquivos: Arquivo[]) {
@@ -106,10 +114,11 @@ export async function lerNotas(arquivos: Arquivo[]): Promise<ResultadoLeitura> {
   const previas: PreviaNota[] = []
   for (const { arquivo, nota } of notas) {
     const sugerido = sugerirFornecedor(nota, fornecedores)
+    const situacao = await casasComNota(supabase, nota.chave)
     previas.push({
       arquivo,
       nota,
-      jaImportada: (await casasComNota(supabase, nota.chave)).has(s.casa.id),
+      jaImportada: situacao.feitas.has(s.casa.id) && !situacao.incompletas.has(s.casa.id),
       fornecedorSugerido: sugerido,
       vinculos: await buscarVinculos(supabase, sugerido?.id ?? null, nota.itens.map((i) => i.descricao)),
     })
@@ -132,6 +141,12 @@ async function garantirFornecedor(supabase: Supabase, nota: Nota, escolha: strin
     if (!data) throw new Error("Fornecedor escolhido não encontrado.")
     if (doc && !data.documento) await supabase.from("fornecedores").update({ documento: doc }).eq("id", data.id)
     return { id: data.id, nome: data.nome }
+  }
+  // "Novo" mas o CNPJ já está cadastrado (ex.: duas notas do mesmo emitente no mesmo lote): usa o cadastro existente
+  if (doc) {
+    const { data: comDoc } = await supabase.from("fornecedores").select("id, nome, documento").not("documento", "is", null)
+    const existente = ((comDoc ?? []) as Fornecedor[]).find((f) => digitos(f.documento) === doc)
+    if (existente) return { id: existente.id, nome: existente.nome }
   }
   const nome = (nota.emitente.fantasia || nota.emitente.nome).trim()
   for (const tentativa of [nome, `${nome} (${doc ?? nota.emitente.nome})`]) {
@@ -160,9 +175,11 @@ export async function importarNotas(
     try {
       const escolha = escolhas[nota.chave]
       if (!escolha) { registrar(false, "Nota não conferida."); continue }
-      const jaFeitas = await casasComNota(supabase, nota.chave)
-      const casasDaNota = casasAlvo.filter((c) => !jaFeitas.has(c))
-      if (!casasDaNota.length) { registrar(false, "Esta nota já tinha sido importada."); continue }
+      const situacao = await casasComNota(supabase, nota.chave)
+      // casas que ainda não têm as linhas da nota (as incompletas já têm: só falta lançar o preço)
+      const casasDaNota = casasAlvo.filter((c) => !situacao.feitas.has(c))
+      const retomadas = casasAlvo.filter((c) => situacao.incompletas.has(c))
+      if (!casasDaNota.length && !retomadas.length) { registrar(false, "Esta nota já tinha sido importada."); continue }
 
       const fornecedor = await garantirFornecedor(supabase, nota, escolha.fornecedor)
       const conhecidos = await buscarVinculos(supabase, fornecedor.id, nota.itens.map((i) => i.descricao))
@@ -245,10 +262,13 @@ export async function importarNotas(
               : decisao?.tipo === "ignorar" ? "Não é insumo (ignorado na importação)" : null,
           })),
       )
-      const { error: eLinhas } = await supabase.from("itens_importacao").insert(linhas)
-      if (eLinhas) throw new Error(traduzirErro(eLinhas))
+      if (linhas.length) {
+        const { error: eLinhas } = await supabase.from("itens_importacao").insert(linhas)
+        if (eLinhas) throw new Error(traduzirErro(eLinhas))
+      }
 
-      // Itens com conversão viram preço validado (função do banco)
+      // Itens com conversão viram preço validado (função do banco). Também conclui as linhas que ficaram
+      // pendentes numa importação anterior que parou no meio (casas "retomadas").
       let atualizados = 0
       const conversoes = new Map<string, { descricao: string; qtd: number; unidade: string }>()
       for (const { item, decisao } of finais) {
@@ -274,7 +294,7 @@ export async function importarNotas(
         falhas.length === 0,
         falhas.length
           ? `Importada, mas sem preço para: ${falhas.join("; ")}`
-          : `${atualizados} preço(s) lançado(s) em ${casasDaNota.length} casa(s), ${pesagem} aguardando pesagem, ${ignorados} ignorado(s)${bonificados ? ` (${bonificados} bonificação: fora do preço)` : ""}. Altas acima do limite ficam em Compras para conferência.`,
+          : `${atualizados} preço(s) lançado(s) em ${casasDaNota.length + retomadas.length} casa(s)${retomadas.length ? ` (${retomadas.length} concluída(s) de uma importação anterior)` : ""}, ${pesagem} aguardando pesagem, ${ignorados} ignorado(s)${bonificados ? ` (${bonificados} bonificação: fora do preço)` : ""}. Altas acima do limite ficam em Compras para conferência.`,
         fornecedor.nome,
       )
     } catch (e) {

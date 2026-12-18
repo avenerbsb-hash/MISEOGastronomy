@@ -24,11 +24,15 @@ export async function definirPreco(receitaId: string, _: Estado, dados: FormData
 
   const { data: itens } = await supabase
     .from("itens_cardapio")
-    .select("id, cardapios!inner(estabelecimento_id, status)")
+    .select("id, ativo, criado_em, cardapios!inner(estabelecimento_id, status)")
     .eq("receita_id", receitaId)
     .eq("cardapios.estabelecimento_id", s.casa.id)
     .neq("cardapios.status", "arquivado")
-  let itemId = itens?.[0]?.id as string | undefined
+  // A mesma ficha pode estar em mais de um cardápio da casa (ex.: duplicado desativado):
+  // o preço vai para o item ativo; sem ativo, para o mais antigo
+  const escolhido = ((itens ?? []) as { id: string; ativo: boolean; criado_em: string }[])
+    .sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.criado_em.localeCompare(b.criado_em) || a.id.localeCompare(b.id))[0]
+  let itemId = escolhido?.id
 
   if (!itemId) {
     let { data: cardapio } = await supabase
