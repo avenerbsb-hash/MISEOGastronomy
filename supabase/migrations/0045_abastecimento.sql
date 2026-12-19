@@ -137,7 +137,9 @@ begin
    'grp',grupo,'unit_label',unidade,'pack',caixa,'min_qty',minimo,'active',true,'sort',0,'price',case when gestor then preco end,
    'item_id',item,'e',e,'b',b,'q',q) order by grupo,categoria,nome) from linhas where ciclo=c.id),
  'catalogo',case when gestor then (select jsonb_agg(jsonb_build_object('id',i.id,'nome',i.nome,'codigo',i.codigo,'base',case i.dimensao when 'massa' then 'g' when 'volume' then 'mL' else 'un' end,
+   'estoque',case when ei.ativo then jsonb_build_object('minimo',ei.estoque_minimo,'fator',ei.conteudo,'unidade',ei.unidade_compra) end,
    'config',to_jsonb(t)) order by i.nome) from insumos i left join catalogo t on t.casa=p_casa and t.item=i.id
+   left join estoque_itens ei on ei.estabelecimento_id=p_casa and ei.insumo_id=i.id
    where i.ativo and (i.estabelecimento_id is null or i.estabelecimento_id=p_casa)
    and (t.item is null or (t.grupo='ceasa')=(p_setor='ceasa'))) end,
  'equipe',case when gestor then (select jsonb_agg(jsonb_build_object('id',p.user_id,'nome',p.nome,'liberado',a.pessoa is not null) order by p.nome)
@@ -146,8 +148,8 @@ begin
  'historico',case when gestor or papel in ('gerente','estoquista') then (
    select jsonb_agg(h order by h.criado desc) from (
     select p.criado,p.ciclo,z.data,z.origem,
-     (select jsonb_agg(jsonb_build_object('id',l.item,'nome',l.nome,'unidade',l.unidade,'sugerido',t.sugerido,'pedido',t.pedido,
-       'recebido',t.recebido,'preco',case when gestor then l.preco end) order by l.nome)
+     (select jsonb_agg(jsonb_build_object('id',l.item,'nome',l.nome,'unidade',l.unidade,'grupo',l.grupo,'categoria',l.categoria,'caixa',l.caixa,'sugerido',t.sugerido,'pedido',t.pedido,
+       'recebido',t.recebido,'preco',case when gestor then l.preco end) order by l.grupo,l.categoria,l.nome)
       from pedido_itens t join linhas l using(ciclo,item) where t.ciclo=p.ciclo and t.pedido>0) as itens
     from pedidos p join ciclos z on z.id=p.ciclo where z.casa=p_casa and z.setor=p_setor
     and (gestor or exists(select from pedido_itens t where t.ciclo=p.ciclo and t.pedido>0 and t.recebido is null))

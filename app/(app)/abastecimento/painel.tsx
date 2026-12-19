@@ -12,9 +12,9 @@ type Estado = {
   restrito?: boolean, gestor: boolean, recebe: boolean, emitido: boolean,
   ciclo: { id: string, data: string, origem: string, fim: string | null, revisao: number } | null,
   itens: Item[] | null, rede: Rede[] | null,
-  catalogo: { id: string, nome: string, codigo: string, base: string, config: Config | null }[] | null,
+  catalogo: { id: string, nome: string, codigo: string, base: string, estoque: Pick<Config,'minimo'|'fator'|'unidade'> | null, config: Config | null }[] | null,
   equipe: { id: string, nome: string, liberado: boolean }[] | null,
-  historico: { ciclo: string, criado: string, data: string, origem: string, itens: { id: string, nome: string, unidade: string, pedido: number, sugerido: number, recebido: number | null, preco: number | null }[] }[] | null
+  historico: { ciclo: string, criado: string, data: string, origem: string, itens: { id: string, nome: string, unidade: string, grupo: Item['grp'], categoria: string, caixa: number, pedido: number, sugerido: number, recebido: number | null, preco: number | null }[] }[] | null
 }
 const data = (d: string) => new Date(d).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })
 const numero = (s: string) => /^\d{1,10}([.,]\d{1,2})?$/.test(s) ? Number(s.replace(",", ".")) : NaN
@@ -112,6 +112,10 @@ export default function Painel({ casa, setor, inicial }: { casa: { id: string, n
   const saida = listaText(casa.nome, pedido.map(({ i, q }) => ({ g: i.grp, cat: i.category, n: i.name, un: q, p: i.price, q: [nf(q), i.unit_label, conv(q, i.pack, i.unit_label)].filter(Boolean).join(" ") })), c?.id ? c.origem + " · " + data(c.data) : "", new Date(), aviso)
   const selecionado = db.catalogo?.find(i => i.id === alvo)
   const cfg = selecionado?.config
+  const antigo = selecionado?.estoque
+  function textoHistorico(h: NonNullable<Estado['historico']>[number]) {
+    return listaText(casa.nome, h.itens.map(i => ({g:i.grupo,cat:i.categoria,n:i.nome,p:i.preco,un:i.pedido,q:[nf(i.pedido),i.unidade,conv(i.pedido,i.caixa,i.unidade)].filter(Boolean).join(' ')})), h.origem+' · '+data(h.data),new Date(h.criado),avisoContagemVelha(h.data))
+  }
   const menu = ["Contagem", "Lista", ...(db.recebe ? [db.gestor ? "Histórico" : "Recebimento"] : []), ...(db.gestor ? ["Cadastro", "Acessos"] : []), ...((db.rede?.length ?? 0) > 1 ? ["Consolidado"] : [])]
   function campo(i: Item, k: Campo) {
     const v = valor(i, k)
@@ -176,6 +180,7 @@ export default function Painel({ casa, setor, inicial }: { casa: { id: string, n
           {!db.historico?.length && <p>Nenhum pedido disponível.</p>}
           {db.historico?.map(h => <details key={h.ciclo}><summary>{data(h.criado)} · {h.itens.length} itens · {h.itens.filter(i => i.recebido == null).length} a conferir</summary>
             <small>Contagem de {data(h.data)} · {h.origem}</small>
+            {db.gestor && <nav><a target='_blank' rel='noreferrer' href={'https://wa.me/?text='+encodeURIComponent(textoHistorico(h))}>WhatsApp</a><button onClick={()=>{const el=document.getElementById('pedido-impresso');if(el){el.textContent=textoHistorico(h);window.print()}}}>Imprimir / PDF</button></nav>}
             {h.itens.map(i => <article key={i.id}><div><strong>{i.nome}</strong><small>Sugerido {nf(i.sugerido)} · Pedido {nf(i.pedido)} {i.unidade}</small></div>
               {i.recebido != null ? <span className={i.recebido !== i.pedido ? "alerta" : ""}>Recebido {nf(i.recebido)} · Diferença {nf(i.recebido - i.pedido)}</span> :
                 <form onSubmit={e => { e.preventDefault(); const q = numero(String(new FormData(e.currentTarget).get("q"))); if (isNaN(q)) return falha("Quantidade inválida."); if (confirm("Confirmar entrega final de " + nf(q) + " " + i.unidade + " de " + i.nome + "?")) enviar("receber", { ciclo: h.ciclo, item: i.id, quantidade: q }) }}>
@@ -183,15 +188,16 @@ export default function Painel({ casa, setor, inicial }: { casa: { id: string, n
         {aba === "Cadastro" && <section><h2>Itens e mínimos</h2><p>As alterações valem a partir da próxima contagem.</p>
           <select aria-label="Insumo" value={alvo} onChange={e => escolher(e.target.value)}><option value="">Selecione o insumo</option>
             {db.catalogo?.map(i => <option key={i.id} value={i.id}>{i.codigo} · {i.nome} {i.config?.ativo ? "✓" : ""}</option>)}</select>
+          {!cfg && antigo && <p>Valores iniciais do Estoque desta casa. Confira a unidade, o conteúdo e o mínimo antes de salvar.</p>}
           {selecionado && <form key={alvo} className="cadastro" onSubmit={async e => {
             e.preventDefault(); const f = new FormData(e.currentTarget)
             const d = Object.fromEntries(f); await enviar("configurar", { ...d, item: alvo, ativo: f.has("ativo") })
           }}>
             <label>Grupo<select name="grupo" defaultValue={cfg?.grupo}>{bar ? <><option value="bebidas">Bebidas</option><option value="copos">Copos</option></> : <option value="ceasa">CEASA</option>}</select></label>
             <label>Categoria<input name="categoria" defaultValue={cfg?.categoria} required /></label>
-            <label>Mínimo<input type="number" min="0" step="0.01" name="minimo" defaultValue={cfg?.minimo ?? 0} required /></label>
-            <label>Unidade de compra<input name="unidade" defaultValue={cfg?.unidade ?? "un"} required /></label>
-            <label>Conteúdo em {selecionado.base} por unidade<input name="fator" type="number" min="0.0001" step="0.0001" defaultValue={cfg?.fator ?? (selecionado.base === "un" ? 1 : undefined)} required /></label>
+            <label>Mínimo<input type="number" min="0" step="0.01" name="minimo" defaultValue={cfg?.minimo ?? antigo?.minimo ?? 0} required /></label>
+            <label>Unidade de compra<input name="unidade" defaultValue={cfg?.unidade ?? antigo?.unidade ?? "un"} required /></label>
+            <label>Conteúdo em {selecionado.base} por unidade<input name="fator" type="number" min="0.0001" step="0.0001" defaultValue={cfg?.fator ?? antigo?.fator ?? (selecionado.base === "un" ? 1 : undefined)} required /></label>
             <label>Unidades por caixa<input type="number" name="caixa" min="1" defaultValue={cfg?.caixa ?? 1} required /></label>
             <label>Ativo<input type="checkbox" name="ativo" defaultChecked={cfg?.ativo ?? true} /></label><button className="principal">Salvar cadastro</button></form>}
           {db.catalogo?.filter(i => i.config).map(i => <article key={i.id}><div>{i.nome}<small>{i.config?.ativo ? i.config.categoria : "Inativo"} · Mín. {i.config?.minimo} {i.config?.unidade}</small></div><button onClick={() => escolher(i.id)}>Editar</button></article>)}</section>}
@@ -199,6 +205,7 @@ export default function Painel({ casa, setor, inicial }: { casa: { id: string, n
           {db.equipe?.map(p => <article key={p.id}>{p.nome}<button aria-pressed={p.liberado} onClick={() => enviar("acesso", { pessoa: p.id, liberar: !p.liberado })}>{p.liberado ? "Remover acesso" : "Liberar"}</button></article>)}</section>}
         {aba === "Consolidado" && <Consolidado rede={db.rede ?? []} />}
       </fieldset></>}
+    {aba === "Histórico" && <pre id="pedido-impresso" className="impressao"/>}
     {aba === "Lista" && c?.fim && !db.emitido && !faltam.length && lista.every(x => !isNaN(x.q)) && <pre className="impressao">{saida}</pre>}
   </main>
 }
