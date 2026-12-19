@@ -10,6 +10,7 @@ import { EntradaFotos } from "@/components/entrada-fotos"
 import { anexarFotos, pedirReconferencia, recusarProducao } from "../../actions"
 import { lerRascunho } from "../../../rascunho"
 import { cortesDaCasa, Fotos, fotosDaProducao, nomeCorte, peso, qtd, SeloStatus, type Resumo } from "../../comum"
+import { lerBeneficiamento, RelatorioBeneficiamento } from "../../relatorio-beneficiamento"
 import { FluxoConferencia } from "./fluxo-conferencia"
 
 export const metadata: Metadata = { title: "Conferir produção" }
@@ -22,13 +23,14 @@ export default async function ConferirProducao({ params }: { params: Promise<{ i
   const { id } = await params
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound()
   const supabase = await createClient()
-  const [resumo, dados, itens, cortes, fotos, rascunho] = await Promise.all([
+  const [resumo, dados, itens, cortes, fotos, rascunho, ben] = await Promise.all([
     supabase.rpc("producoes_porcionados_resumo", { p_estab: s.casa.id, p_id: id }),
     supabase.from("producoes_porcionados").select("lote_origem, peso_bruto_g, aparas_g, aparas_recebidas_g, observacao, parecer, insumos(nome)").eq("id", id).maybeSingle(),
     supabase.from("producao_porcionados_itens").select("id, corte_id, quantidade_produzida, peso_total_g, quantidade_recebida, nao_conformidade").eq("producao_id", id),
     cortesDaCasa(s.casa.id, false),
     fotosDaProducao(id),
     lerRascunho(s.casa.id, "conferencia", id),
+    lerBeneficiamento(id),
   ])
   const p = ((resumo.data ?? []) as Resumo[])[0]
   if (!p || !dados.data) notFound()
@@ -110,6 +112,13 @@ export default async function ConferirProducao({ params }: { params: Promise<{ i
           {conferida ? <p className="text-sm">Conferida por <b>{p.conferente ?? "—"}</b> em {dataHora(p.conferido_em)}{d.parecer ? `: ${d.parecer}` : ""}</p> : null}
         </section>
       )}
+
+      {ben ? (
+        <details className="group rounded-xl border p-4" open={!podeConferir}>
+          <summary className="cursor-pointer text-base font-semibold">Rendimento do beneficiamento</summary>
+          <div className="mt-3"><RelatorioBeneficiamento b={ben} /></div>
+        </details>
+      ) : null}
 
       <section className="grid gap-2">
         <h2 className="text-base font-semibold">Fotos</h2>

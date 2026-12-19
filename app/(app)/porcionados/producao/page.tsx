@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { exigirFuncao } from "@/lib/sessao"
-import { Play, Plus } from "lucide-react"
+import { Beef, Play, Plus } from "lucide-react"
 import { dataCurta, dataHora } from "@/lib/formato"
 import { AcaoGrande, GrupoAcoes } from "@/components/acoes-grandes"
 import { lerRascunho } from "../../rascunho"
@@ -15,9 +15,10 @@ export default async function ProducaoAcougue({ searchParams }: { searchParams: 
   const s = await exigirFuncao(["acougue"])
   const aviso = await searchParams
   const supabase = await createClient()
-  const [resumo, rascunho] = await Promise.all([
+  const [resumo, rascunho, rascunhoBen] = await Promise.all([
     supabase.rpc("producoes_porcionados_resumo", { p_estab: s.casa.id, p_status: null, p_limite: 30 }),
     lerRascunho(s.casa.id, "producao"),
+    lerRascunho(s.casa.id, "beneficiamento"),
   ])
   if (resumo.error) return <p className="text-sm text-muted-foreground">O módulo de porcionados ainda não está ativo nesta base (migração 0037).</p>
   // só as próprias (quem também é da nutrição vê as da casa toda na Conferência)
@@ -48,12 +49,18 @@ export default async function ProducaoAcougue({ searchParams }: { searchParams: 
       ) : null}
 
       <GrupoAcoes>
+        {rascunhoBen ? (
+          <AcaoGrande href="/porcionados/producao/beneficiamento" tom="principal" icone={<Play />} rotulo="Continuar beneficiamento"
+            descricao={`Rascunho salvo em ${dataHora(rascunhoBen.atualizado_em)}`} />
+        ) : null}
         {rascunho ? (
-          <AcaoGrande href="/porcionados/producao/nova" tom="principal" icone={<Play />} rotulo="Continuar produção"
+          <AcaoGrande href="/porcionados/producao/nova" tom={rascunhoBen ? "padrao" : "principal"} icone={<Play />} rotulo="Continuar produção simples"
             descricao={`Rascunho salvo em ${dataHora(rascunho.atualizado_em)}`} />
         ) : null}
-        <AcaoGrande href="/porcionados/producao/nova?nova=1" tom={rascunho ? "padrao" : "principal"} icone={<Plus />}
-          rotulo="Nova produção" descricao={rascunho ? "Começa do zero (o rascunho é substituído)" : "Registrar o beneficiamento finalizado"} />
+        <AcaoGrande href="/porcionados/producao/beneficiamento?nova=1" tom={rascunho || rascunhoBen ? "padrao" : "principal"} icone={<Beef />}
+          rotulo="Novo beneficiamento" descricao={rascunhoBen ? "Começa do zero (o rascunho é substituído)" : "Caixa, peças, cortes e rendimento de cada peça"} />
+        <AcaoGrande href="/porcionados/producao/nova?nova=1" icone={<Plus />}
+          rotulo="Produção simples" descricao={rascunho ? "Começa do zero (o rascunho é substituído)" : "Só as quantidades, sem pesar peça a peça"} />
       </GrupoAcoes>
 
       <section className="grid gap-2">

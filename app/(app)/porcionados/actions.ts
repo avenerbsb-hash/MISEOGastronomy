@@ -103,6 +103,58 @@ export async function registrarProducao(_: Estado, dados: FormData): Promise<Est
   redirect("/porcionados/producao?registrada=1")
 }
 
+// Açougue: beneficiamento peça a peça (caixa → peças → cortes de cada peça)
+export async function registrarBeneficiamento(_: Estado, dados: FormData): Promise<Estado> {
+  const s = await exigirFuncao(["acougue"])
+  const validade = String(dados.get("validade") ?? "")
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(validade)) return { erro: "Informe a validade." }
+  const n = inteiro(dados.get("pecas"))
+  if (!n || Number.isNaN(n) || n > 30) return { erro: "Informe de 1 a 30 peças." }
+  const retirada = kgParaG(dados.get("peso_retirada"))
+  const plastico = kgParaG(dados.get("plastico"))
+  const liquido = kgParaG(dados.get("liquido"))
+  if ([retirada, plastico, liquido].some((x) => Number.isNaN(x))) return { erro: "Pesos: use números em kg (ex.: 12 ou 0,8)." }
+  const horas = inteiro(dados.get("descongelamento_horas"))
+  const ids = [...dados.keys()].map((k) => new RegExp(`^sel_(${UUID})$`).exec(k)?.[1]).filter((x): x is string => !!x)
+  const tipo = await controles(ids)
+  const pecas = []
+  for (let k = 1; k <= n; k++) {
+    const pesoPeca = kgParaG(dados.get(`p${k}_peso`))
+    const limpeza = kgParaG(dados.get(`p${k}_limpeza`))
+    const aparas = kgParaG(dados.get(`p${k}_aparas`))
+    if (!pesoPeca || [pesoPeca, limpeza, aparas].some((x) => Number.isNaN(x))) return { erro: `Peça ${k}: confira os pesos (em kg, ex.: 4,8).` }
+    const cortes = []
+    for (const id of ids) {
+      const q = lerQtd(dados.get(`p${k}_q_${id}`), tipo.get(id))
+      if (q === null || q === 0) continue
+      if (Number.isNaN(q)) return { erro: `Peça ${k}: ${tipo.get(id) === "peso" ? "cortes a peso em kg (ex.: 1,85)" : "porções e unidades em números inteiros"}.` }
+      const pt = tipo.get(id) === "peso" ? null : kgParaG(dados.get(`p${k}_pt_${id}`))
+      if (Number.isNaN(pt)) return { erro: `Peça ${k}: pesagem em kg (ex.: 4,8).` }
+      cortes.push({ corte_id: id, quantidade: q, peso_total_g: pt || null })
+    }
+    pecas.push({ peso_g: pesoPeca, limpeza_g: limpeza ?? 0, aparas_g: aparas ?? 0, observacao: opcional(dados.get(`p${k}_obs`)) ?? null, cortes })
+  }
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("registrar_beneficiamento_porcionados", {
+    p_estab: s.casa.id,
+    p_dados: {
+      codigo_caixa: opcional(dados.get("codigo_caixa")) ?? null, insumo_id: opcional(dados.get("insumo_id")) ?? null,
+      lote_origem: opcional(dados.get("lote_origem")) ?? null, peso_retirada_g: retirada,
+      descongelamento: opcional(dados.get("descongelamento")) ?? null,
+      descongelamento_horas: horas && !Number.isNaN(horas) ? horas : null,
+      plastico_g: plastico ?? 0, liquido_g: liquido ?? 0, validade,
+      observacao: opcional(dados.get("observacao")) ?? null, pecas,
+    },
+  })
+  if (error) return { erro: traduzirErro(error) }
+  const id = data as string
+  const erroFoto = await enviarFotosDoForm(s.casa.id, id, dados)
+  revalidatePath("/", "layout")
+  await apagarRascunho(s.casa.id, "beneficiamento")
+  if (erroFoto) return { erro: `Beneficiamento registrado, mas a foto não foi: ${erroFoto}` }
+  redirect(`/porcionados/producao/${id}?registrada=1`)
+}
+
 // Açougue: corrige a própria produção quando a nutrição pede reconferência
 export async function corrigirProducao(producao: string, _: Estado, dados: FormData): Promise<Estado> {
   await exigirFuncao(["acougue"])

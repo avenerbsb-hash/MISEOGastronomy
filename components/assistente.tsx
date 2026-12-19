@@ -15,6 +15,7 @@ export type Valores = Record<string, string>
 export type Etapa = {
   id: string
   titulo: string
+  secao?: string  // ex.: "Peça 2 de 5", acima do título
   dica?: React.ReactNode
   conteudo: React.ReactNode
   // além dos campos obrigatórios: devolve a mensagem que impede avançar
@@ -126,11 +127,18 @@ export function Assistente({
           <span className="truncate text-sm font-semibold uppercase tracking-wide">{titulo}</span>
           <span className="w-10 text-right text-sm tabular-nums text-muted-foreground">{i + 1}/{lista.length}</span>
         </div>
-        <div className="flex gap-1" aria-hidden>
-          {lista.map((e, k) => (
-            <span key={e.id} className={cn("h-1.5 flex-1 rounded-full transition-colors", k <= i ? "bg-primary" : "bg-muted")} />
-          ))}
-        </div>
+        {lista.length <= 14 ? (
+          <div className="flex gap-1" aria-hidden>
+            {lista.map((e, k) => (
+              <span key={e.id} className={cn("h-1.5 flex-1 rounded-full transition-colors", k <= i ? "bg-primary" : "bg-muted")} />
+            ))}
+          </div>
+        ) : (
+          // muitas etapas (ex.: peça a peça): barra contínua
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+            <span className="block h-full rounded-full bg-primary transition-[width]" style={{ width: `${((i + 1) / lista.length) * 100}%` }} />
+          </div>
+        )}
       </div>
 
       <form
@@ -150,6 +158,7 @@ export function Assistente({
             className={cn("grid gap-4", k === i && "animate-in fade-in duration-200", k === i && (direcao > 0 ? "slide-in-from-right-6" : "slide-in-from-left-6"))}
           >
             <div className="grid gap-1">
+              {e.secao ? <p className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-400">{e.secao}</p> : null}
               <h1 id={`etapa-${e.id}`} className="text-2xl font-semibold leading-tight">{e.titulo}</h1>
               {e.dica ? <div className="text-sm text-muted-foreground">{e.dica}</div> : null}
             </div>

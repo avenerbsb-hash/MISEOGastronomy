@@ -63,6 +63,13 @@ inventário guardam um rascunho a cada etapa na tabela `rascunhos` (só o própr
 dias ou quando o registro é enviado), e a pessoa retoma de onde parou. Quem entra só com funções de setor cai em
 **Início** (`/porcionados/inicio`), com as tarefas de cada função que tem.
 
+Beneficiamento peça a peça (migração 0040): em **Novo beneficiamento** o açougue registra a caixa (código, proteína,
+pesagem da retirada com foto, descongelamento, plástico e líquido), quantas peças vieram e quais cortes vão sair. Depois,
+para cada peça: peso, perda na limpeza, aparas, cortes que saíram dela e o rendimento. Diferença acima de 5% entre o
+peso da peça e o que saiu dela (ou entre as peças e a carne retirada) só passa com explicação; cortes pesando mais de
+10% acima da peça são recusados. A nutrição confere a soma das peças, como antes, e vê o relatório de rendimento na
+conferência. A **Produção simples** (só quantidades) continua para o que não é beneficiado peça a peça.
+
 Testes locais: `testes/rodar.sh` (Postgres 16 descartável). Saída esperada: "TODOS OS TESTES PASSARAM", "CMV DE REFERÊNCIA OK", "CORREÇÕES 0005 OK", "CORREÇÕES 0006 OK", "SEED OK", "CATEGORIAS OK" e "RECEBIMENTO OK". O GitHub Actions roda os mesmos testes a cada envio.
 No Windows (com o PostgreSQL 16 instalado): `powershell -ExecutionPolicy Bypass -File testes\rodar.ps1` — termina com "TUDO OK" ou "TESTES FALHARAM".
 `ferramentas/` tem o leitor do PDF do xFácil e as regras de agrupamento usadas para gerar o seed.

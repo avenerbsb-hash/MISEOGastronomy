@@ -44,8 +44,10 @@ export default async function InicioSetor() {
         <>
           <Titulo>Açougue</Titulo>
           <GrupoAcoes>
-            {tem("producao") ? <AcaoGrande href="/porcionados/producao/nova" tom="principal" icone={<Play />} rotulo="Continuar produção" descricao="Você parou no meio" /> : null}
-            <AcaoGrande href="/porcionados/producao/nova?nova=1" tom={tem("producao") ? "padrao" : "principal"} icone={<Plus />} rotulo="Nova produção" />
+            {tem("beneficiamento") ? <AcaoGrande href="/porcionados/producao/beneficiamento" tom="principal" icone={<Play />} rotulo="Continuar beneficiamento" descricao="Você parou no meio" /> : null}
+            {tem("producao") ? <AcaoGrande href="/porcionados/producao/nova" tom={tem("beneficiamento") ? "padrao" : "principal"} icone={<Play />} rotulo="Continuar produção simples" descricao="Você parou no meio" /> : null}
+            <AcaoGrande href="/porcionados/producao/beneficiamento?nova=1" tom={tem("producao") || tem("beneficiamento") ? "padrao" : "principal"} icone={<Plus />} rotulo="Novo beneficiamento" descricao="Caixa, peças e cortes" />
+            <AcaoGrande href="/porcionados/producao/nova?nova=1" icone={<Plus />} rotulo="Produção simples" descricao="Só as quantidades" />
             {nDevolvidas ? <AcaoGrande href="/porcionados/producao" tom="alerta" icone={<RotateCcw />} rotulo="Corrigir produção" descricao="A nutrição pediu reconferência" contador={nDevolvidas} /> : null}
             <AcaoGrande href="/porcionados/producao" icone={<Beef />} rotulo="Minhas produções" />
           </GrupoAcoes>

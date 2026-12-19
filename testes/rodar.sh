@@ -41,6 +41,7 @@ $P -d aceite -f testes/112_vendas_cmv_real.sql 2>&1 | filtro
 $P -d aceite -f testes/113_porcionados.sql 2>&1 | filtro
 $P -d aceite -f testes/114_porcionados_baixa_inventario.sql 2>&1 | filtro
 $P -d aceite -f testes/115_rascunhos.sql 2>&1 | filtro
+$P -d aceite -f testes/116_beneficiamento.sql 2>&1 | filtro
 $P -d seed -f supabase/seed/01_insumos_giuli.sql 2>&1 | filtro
 $P -d seed -f testes/20_seed_giuli.sql 2>&1 | filtro
 $P -d seed -f supabase/seed/03_categorias.sql >/dev/null

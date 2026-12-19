@@ -7,6 +7,8 @@ import { dataCurta, dataHora } from "@/lib/formato"
 import { FormAcao, BotaoEnviar } from "@/components/form-acao"
 import { AreaTexto, Campo, Entrada } from "@/components/campos"
 import { EntradaFotos } from "@/components/entrada-fotos"
+import { BotaoImprimir } from "@/components/botao-imprimir"
+import { lerBeneficiamento, RelatorioBeneficiamento } from "../../relatorio-beneficiamento"
 import { anexarFotos, corrigirProducao } from "../../actions"
 import { cortesDaCasa, Fotos, fotosDaProducao, kgCampo, LinhasCortes, nomeCorte, peso, qtd, SeloStatus, type Resumo } from "../../comum"
 
@@ -15,17 +17,19 @@ export const metadata: Metadata = { title: "Produção do açougue" }
 type Item = { id: string; corte_id: string; quantidade_produzida: number; peso_total_g: number | null; quantidade_recebida: number | null; nao_conformidade: string | null }
 
 // Açougue: detalhe da própria produção; corrige quando a nutrição pede reconferência
-export default async function ProducaoDetalhe({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProducaoDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ registrada?: string }> }) {
   const s = await exigirFuncao(["acougue"])
   const { id } = await params
+  const { registrada } = await searchParams
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound()
   const supabase = await createClient()
-  const [resumo, dados, itens, cortes, fotos] = await Promise.all([
+  const [resumo, dados, itens, cortes, fotos, ben] = await Promise.all([
     supabase.rpc("producoes_porcionados_resumo", { p_estab: s.casa.id, p_id: id }),
     supabase.from("producoes_porcionados").select("lote_origem, peso_bruto_g, aparas_g, aparas_recebidas_g, observacao, parecer").eq("id", id).maybeSingle(),
     supabase.from("producao_porcionados_itens").select("id, corte_id, quantidade_produzida, peso_total_g, quantidade_recebida, nao_conformidade").eq("producao_id", id),
     cortesDaCasa(s.casa.id, false),
     fotosDaProducao(id),
+    lerBeneficiamento(id),
   ])
   const p = ((resumo.data ?? []) as Resumo[])[0]
   if (!p || p.produzido_por !== s.userId || !dados.data) notFound()
@@ -47,6 +51,18 @@ export default async function ProducaoDetalhe({ params }: { params: Promise<{ id
         </div>
         <SeloStatus status={p.status} />
       </div>
+
+      {registrada ? <p role="status" className="rounded-md bg-queda-fundo px-3 py-2 text-sm text-queda">Beneficiamento registrado. A nutrição foi avisada para conferir.</p> : null}
+
+      {ben ? (
+        <section className="grid gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Relatório do beneficiamento</h2>
+            <span className="print:hidden"><BotaoImprimir>Imprimir ou salvar PDF</BotaoImprimir></span>
+          </div>
+          <RelatorioBeneficiamento b={ben} />
+        </section>
+      ) : null}
 
       {p.status === "reconferencia" ? (
         <section className="grid gap-3 rounded-xl border border-alta/40 p-4">
