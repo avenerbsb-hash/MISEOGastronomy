@@ -8,6 +8,7 @@ import { FormAcao, BotaoEnviar } from "@/components/form-acao"
 import { Campo, Entrada, Selecao } from "@/components/campos"
 import { salvarCorte } from "../actions"
 import { cortesDaCasa, nomeCorte, qtd, type Corte } from "../comum"
+import { listarProteinas } from "@/lib/proteinas"
 
 export const metadata: Metadata = { title: "Cortes porcionados" }
 
@@ -17,17 +18,18 @@ export default async function Cortes() {
   if (!s.casa) redirect("/sem-acesso")
   if (!ehGestor(s)) redirect(inicioDoPapel(s))
   const supabase = await createClient()
-  const [cortes, insumos] = await Promise.all([
-    cortesDaCasa(s.casa.id, false),
-    supabase.from("insumos").select("id, nome").eq("dimensao", "massa").eq("ativo", true).order("nome").limit(1000),
-  ])
-  const listaInsumos = (insumos.data ?? []) as { id: string; nome: string }[]
+  // proteína de origem: só proteínas (0043); a origem já gravada de um corte continua aparecendo
+  const [cortes, listaInsumos] = await Promise.all([cortesDaCasa(s.casa.id, false), listarProteinas()])
+  const semCategoria = cortes.map((c) => c.insumo_id).filter((id): id is string => !!id && !listaInsumos.some((i) => i.id === id))
+  const extras = semCategoria.length
+    ? ((await supabase.from("insumos").select("id, nome").in("id", [...new Set(semCategoria)])).data ?? []) as { id: string; nome: string }[]
+    : []
   const { data: pratosDados } = await supabase.from("pratos_porcionados")
     .select("id, nome, executivo, ativo, pratos_porcionados_itens(corte_id, quantidade)")
     .eq("estabelecimento_id", s.casa.id).order("nome")
   const pratos = (pratosDados ?? []) as { id: string; nome: string; executivo: boolean; ativo: boolean; pratos_porcionados_itens: { corte_id: string; quantidade: number }[] }[]
   const corteId = new Map(cortes.map((c) => [c.id, c]))
-  const nomeInsumo = new Map(listaInsumos.map((i) => [i.id, i.nome]))
+  const nomeInsumo = new Map([...listaInsumos, ...extras].map((i) => [i.id, i.nome]))
 
   const Campos = ({ c }: { c?: Corte }) => (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_8rem_7rem_minmax(0,1.2fr)_minmax(0,1fr)_7rem]">
@@ -42,6 +44,9 @@ export default async function Cortes() {
         <Selecao name="insumo_id" defaultValue={c?.insumo_id ?? ""} className="h-11">
           <option value="">—</option>
           {listaInsumos.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}
+          {c?.insumo_id && !listaInsumos.some((i) => i.id === c.insumo_id) ? (
+            <option value={c.insumo_id}>{nomeInsumo.get(c.insumo_id) ?? "Origem atual"} (sem categoria de proteína)</option>
+          ) : null}
         </Selecao>
       </Campo>
       <Campo rotulo="Vale para">
