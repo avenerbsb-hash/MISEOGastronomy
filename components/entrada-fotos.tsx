@@ -1,6 +1,7 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { Camera } from "lucide-react"
 import { classeCampo } from "@/components/campos"
 import { cn } from "@/lib/utils"
 
@@ -24,26 +25,44 @@ async function reduzir(f: File): Promise<File> {
   }
 }
 
-// Campo de fotos (câmera do celular ou galeria), já reduzidas para o envio
-export function EntradaFotos({ name = "fotos", rotulo = "Fotos (opcional)" }: { name?: string; rotulo?: string }) {
+// Campo de fotos (câmera do celular ou galeria), já reduzidas para o envio.
+// obrigatoria: a etapa não avança sem foto (com a mensagem dada).
+export function EntradaFotos({ name = "fotos", rotulo = "Fotos (opcional)", obrigatoria }: {
+  name?: string; rotulo?: string; obrigatoria?: string
+}) {
   const ref = useRef<HTMLInputElement>(null)
   const [info, setInfo] = useState("")
+  const [miniaturas, setMiniaturas] = useState<string[]>([])
+  useEffect(() => () => miniaturas.forEach((u) => URL.revokeObjectURL(u)), [miniaturas])
   async function aoEscolher() {
     const entrada = ref.current
-    if (!entrada?.files?.length) { setInfo(""); return }
+    entrada?.setCustomValidity("")
+    if (!entrada?.files?.length) { setInfo(""); setMiniaturas([]); return }
     setInfo("Preparando fotos…")
     const reduzidas = await Promise.all([...entrada.files].slice(0, 6).map(reduzir))
     const dt = new DataTransfer()
     reduzidas.forEach((f) => dt.items.add(f))
     entrada.files = dt.files
+    setMiniaturas(reduzidas.map((f) => URL.createObjectURL(f)))
     setInfo(`${reduzidas.length} foto(s) pronta(s) para enviar.`)
   }
+  const tem = miniaturas.length > 0
   return (
-    <label className="grid gap-1.5 text-sm">
-      {rotulo}
-      <input ref={ref} type="file" name={name} accept="image/jpeg,image/png,image/webp" multiple
+    <label className={cn("grid gap-1.5 text-sm", obrigatoria && !tem && "rounded-xl border border-dashed border-blue-400 p-3")}>
+      <span className="flex items-center gap-1.5 font-medium">
+        {obrigatoria ? <Camera className="size-4 text-blue-700" aria-hidden /> : null}
+        {rotulo}
+      </span>
+      <input ref={ref} type="file" name={name} accept="image/jpeg,image/png,image/webp" multiple required={!!obrigatoria}
+        onInvalid={(e) => e.currentTarget.setCustomValidity(obrigatoria ?? "")}
         onChange={aoEscolher} className={cn(classeCampo, "h-auto py-2")} />
-      <span className="text-xs text-muted-foreground">{info || "Até 6 fotos por envio."}</span>
+      {tem ? (
+        <span className="flex flex-wrap gap-1.5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {miniaturas.map((u) => <img key={u} src={u} alt="" className="size-14 rounded-md border object-cover" />)}
+        </span>
+      ) : null}
+      <span className={cn("text-xs", tem ? "text-queda" : "text-muted-foreground")}>{info || "Até 6 fotos por envio."}</span>
     </label>
   )
 }

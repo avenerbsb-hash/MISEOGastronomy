@@ -92,7 +92,7 @@ export function FluxoRecebimento({ casa, insumos, hoje, rascunho }: {
       return [
         {
           id: `c${k}_produto`, secao, titulo: "Produto e etiqueta",
-          dica: "Confira a etiqueta do fabricante e fotografe.",
+          dica: "Fotografe a etiqueta e digite o lote e a validade como estão nela.",
           conteudo: (
             <div className="grid gap-3">
               <Campo rotulo="Produto">
@@ -102,26 +102,26 @@ export function FluxoRecebimento({ casa, insumos, hoje, rascunho }: {
                 </Selecao>
               </Campo>
               <div className="grid grid-cols-2 gap-2">
-                <Campo rotulo="Lote (opcional)">
-                  <Entrada key={`lote${ant("lote") ?? ""}`} name={`c${k}_lote`} maxLength={60} autoComplete="off" defaultValue={(v[`c${k}_lote`] || ant("lote"))} className="h-14 text-base" />
+                <Campo rotulo="Lote">
+                  <Entrada key={`lote${ant("lote") ?? ""}`} name={`c${k}_lote`} required maxLength={60} autoComplete="off" defaultValue={(v[`c${k}_lote`] || ant("lote"))} className="h-14 text-base" />
                 </Campo>
                 <Campo rotulo="Validade">
                   <Entrada key={`val${ant("validade") ?? ""}`} type="date" name={`c${k}_validade`} required defaultValue={(v[`c${k}_validade`] || ant("validade"))} className="h-14 text-base" />
                 </Campo>
               </div>
               {vencida ? <p className="rounded-xl bg-alta-fundo px-3 py-2 text-sm font-medium text-alta">Produto vencido: esta caixa deve ser recusada.</p> : null}
-              <EntradaFotos name={`fotos_c${k}_etiqueta`} rotulo="Foto da etiqueta (não fica no rascunho)" />
+              <EntradaFotos name={`fotos_c${k}_etiqueta`} rotulo="Foto da etiqueta" obrigatoria={`Caixa ${k}: fotografe a etiqueta.`} />
             </div>
           ),
         },
         {
           id: `c${k}_peso`, secao, titulo: "Pesagem da mercadoria",
-          dica: "Pese a caixa fechada, com o papelão.",
+          dica: "Pese a caixa fechada, com o papelão, e fotografe o visor da balança.",
           valida: (x) => g(x[`c${k}_peso`]) > 0 ? null : "Informe o peso da caixa.",
           conteudo: (
             <div className="grid gap-3">
               <CampoQuantidade name={`c${k}_peso`} rotulo="Peso na balança" unidade="kg" inteiro={false} padrao={v[`c${k}_peso`]} />
-              <EntradaFotos name={`fotos_c${k}_balanca`} rotulo="Foto da balança (opcional)" />
+              <EntradaFotos name={`fotos_c${k}_balanca`} rotulo="Foto da balança" obrigatoria={`Caixa ${k}: fotografe a balança.`} />
             </div>
           ),
         },
@@ -200,15 +200,15 @@ export function FluxoRecebimento({ casa, insumos, hoje, rascunho }: {
     return [
       {
         id: "nota", titulo: "Nota fiscal",
-        dica: "Fotografe a nota inteira e informe o número.",
+        dica: "Fotografe a nota inteira e digite o número e o fornecedor. As fotos não ficam no rascunho: ao continuar depois, fotografe de novo.",
         conteudo: (
           <div className="grid gap-3">
-            <EntradaFotos name="fotos_nf" rotulo="Foto da nota (não fica no rascunho)" />
+            <EntradaFotos name="fotos_nf" rotulo="Foto da nota fiscal" obrigatoria="Fotografe a nota fiscal." />
             <Campo rotulo="Número da nota">
               <Entrada name="nota" required maxLength={60} autoComplete="off" defaultValue={v.nota} placeholder="ex.: 1285" className="h-14 text-xl font-semibold" />
             </Campo>
-            <Campo rotulo="Fornecedor (opcional)">
-              <Entrada name="fornecedor" maxLength={120} defaultValue={v.fornecedor} className="h-14 text-base" />
+            <Campo rotulo="Fornecedor">
+              <Entrada name="fornecedor" required maxLength={120} defaultValue={v.fornecedor} className="h-14 text-base" />
             </Campo>
           </div>
         ),

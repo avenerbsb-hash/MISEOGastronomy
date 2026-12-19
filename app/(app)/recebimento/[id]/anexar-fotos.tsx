@@ -3,12 +3,16 @@
 import { useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
+import { Campo, Selecao } from "@/components/campos"
 import { EntradaFotos } from "@/components/entrada-fotos"
 import { enviarParaArmazenamento } from "@/components/enviar-fotos"
-import { confirmarFotos, pedirEnvioFotos } from "../actions"
+import { confirmarFotos, pedirEnvioFotos, type FotoPedida } from "../actions"
 
 // Anexa mais fotos ao recebimento (as que faltaram ou novas), direto do aparelho ao armazenamento
-export function AnexarFotosRecebimento({ recebimento }: { recebimento: string }) {
+export function AnexarFotosRecebimento({ recebimento, caixas, padrao }: {
+  recebimento: string; caixas: number; padrao: { tipo: FotoPedida["tipo"]; caixa?: number }
+}) {
+  const [tipo, setTipo] = useState<FotoPedida["tipo"]>(padrao.tipo)
   const router = useRouter()
   const form = useRef<HTMLFormElement>(null)
   const [msg, setMsg] = useState<{ erro?: string; ok?: string } | null>(null)
@@ -17,10 +21,12 @@ export function AnexarFotosRecebimento({ recebimento }: { recebimento: string })
   function enviar() {
     const f = form.current
     if (!f) return
-    const arquivos = new FormData(f).getAll("fotos").filter((x): x is File => x instanceof File && x.size > 0)
+    const dados = new FormData(f)
+    const arquivos = dados.getAll("fotos").filter((x): x is File => x instanceof File && x.size > 0)
+    const caixa = tipo === "nf" ? null : Number(dados.get("caixa"))
     if (!arquivos.length) { setMsg({ erro: "Escolha pelo menos uma foto." }); return }
     iniciar(async () => {
-      const r = await pedirEnvioFotos(recebimento, arquivos.map((a) => ({ tipo: "nf", caixa: null, mime: a.type, tamanho: a.size })))
+      const r = await pedirEnvioFotos(recebimento, arquivos.map((a) => ({ tipo, caixa, mime: a.type, tamanho: a.size })))
       if ("erro" in r) { setMsg({ erro: r.erro }); return }
       const { ok, falhas } = await enviarParaArmazenamento(r.envios, arquivos)
       const erro = ok.length ? await confirmarFotos(recebimento, ok.map((e) => ({ caminho: e.caminho, tipo: e.tipo, caixa: e.caixa }))) : null
@@ -32,6 +38,22 @@ export function AnexarFotosRecebimento({ recebimento }: { recebimento: string })
 
   return (
     <form ref={form} className="grid gap-2 print:hidden" onSubmit={(e) => { e.preventDefault(); enviar() }}>
+      <div className="grid grid-cols-2 gap-2">
+        <Campo rotulo="Foto de">
+          <Selecao name="tipo" value={tipo} onChange={(e) => setTipo(e.currentTarget.value as FotoPedida["tipo"])} className="h-11">
+            <option value="nf">Nota fiscal</option>
+            <option value="etiqueta">Etiqueta</option>
+            <option value="balanca">Balança</option>
+          </Selecao>
+        </Campo>
+        {tipo !== "nf" ? (
+          <Campo rotulo="Caixa">
+            <Selecao name="caixa" defaultValue={String(padrao.caixa ?? 1)} className="h-11">
+              {Array.from({ length: caixas }, (_, j) => <option key={j} value={j + 1}>Caixa {j + 1}</option>)}
+            </Selecao>
+          </Campo>
+        ) : null}
+      </div>
       <EntradaFotos rotulo="Anexar fotos" />
       <div><Button type="submit" variant="outline" className="h-10 px-4" disabled={enviando}>{enviando ? "Enviando…" : "Enviar fotos"}</Button></div>
       {msg?.erro ? <p role="alert" className="text-sm text-destructive">{msg.erro}</p> : null}

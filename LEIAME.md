@@ -90,6 +90,11 @@ imprime ou vira PDF. No beneficiamento, o açougue digita esse código e a prote
 caixa recusada ou já beneficiada é bloqueada. A nutrição vê os recebimentos; a cozinha não. As fotos vão do aparelho
 direto ao armazenamento (bucket `porcionados`).
 
+Dados obrigatórios (migração 0042): não há leitura automática das fotos. Por isso o app só salva o recebimento com foto
+da nota fiscal e, de cada caixa, foto da etiqueta e da balança; fornecedor, lote e validade da etiqueta são obrigatórios
+também no banco. No beneficiamento, a foto da balança na retirada é obrigatória. Se alguma foto falhar no envio, o
+relatório do recebimento aponta qual falta e permite anexá-la à caixa certa.
+
 Testes locais: `testes/rodar.sh` (Postgres 16 descartável). Saída esperada: "TODOS OS TESTES PASSARAM", "CMV DE REFERÊNCIA OK", "CORREÇÕES 0005 OK", "CORREÇÕES 0006 OK", "SEED OK", "CATEGORIAS OK" e "RECEBIMENTO OK". O GitHub Actions roda os mesmos testes a cada envio.
 No Windows (com o PostgreSQL 16 instalado): `powershell -ExecutionPolicy Bypass -File testes\rodar.ps1` — termina com "TUDO OK" ou "TESTES FALHARAM".
 `ferramentas/` tem o leitor do PDF do xFácil e as regras de agrupamento usadas para gerar o seed.

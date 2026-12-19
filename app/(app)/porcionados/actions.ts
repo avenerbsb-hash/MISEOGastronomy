@@ -106,6 +106,7 @@ export async function registrarProducao(_: Estado, dados: FormData): Promise<Est
 // Açougue: beneficiamento peça a peça (caixa → peças → cortes de cada peça)
 export async function registrarBeneficiamento(_: Estado, dados: FormData): Promise<Estado> {
   const s = await exigirFuncao(["acougue"])
+  if (!dados.getAll("fotos").some((f) => f instanceof File && f.size > 0)) return { erro: "Fotografe a balança com a carne retirada." }
   const validade = String(dados.get("validade") ?? "")
   if (!/^\d{4}-\d{2}-\d{2}$/.test(validade)) return { erro: "Informe a validade." }
   const n = inteiro(dados.get("pecas"))

@@ -27,6 +27,15 @@ export async function registrarRecebimento(dados: FormData, fotos: FotoPedida[])
   const s = await exigirRecebimento()
   const n = Number(String(dados.get("caixas") ?? ""))
   if (!Number.isInteger(n) || n < 1 || n > 60) return { erro: "Informe de 1 a 60 caixas." }
+  // sem leitura automática: as fotos comprovam o que foi digitado (nota; etiqueta e balança de cada caixa)
+  const tem = (tipo: FotoPedida["tipo"], caixa: number | null) => fotos.some((f) => f.tipo === tipo && f.caixa === caixa)
+  if (!tem("nf", null)) return { erro: "Fotografe a nota fiscal." }
+  for (let k = 1; k <= n; k++) {
+    if (!tem("etiqueta", k)) return { erro: `Caixa ${k}: fotografe a etiqueta.` }
+    if (!tem("balanca", k)) return { erro: `Caixa ${k}: fotografe a balança.` }
+  }
+  if (fotos.some((f) => !EXTENSAO[f.mime])) return { erro: "Envie fotos em JPG, PNG ou WEBP." }
+  if (fotos.some((f) => f.tamanho > 5 * 1024 * 1024)) return { erro: "Cada foto deve ter até 5 MB." }
   const caixas = []
   for (let k = 1; k <= n; k++) {
     const bruto = kgParaG(dados.get(`c${k}_peso`))

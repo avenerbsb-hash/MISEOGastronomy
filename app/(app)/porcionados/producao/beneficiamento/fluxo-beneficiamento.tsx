@@ -252,11 +252,11 @@ export function FluxoBeneficiamento({ casa, cortes, insumos, hoje, rascunho }: {
       },
       {
         id: "retirada", titulo: "Pesagem da retirada",
-        dica: "Pese a caixa como saiu do estoque, ainda com plástico. Fotografe a balança.",
+        dica: "Pese a caixa como saiu do estoque, ainda com plástico, e fotografe o visor. As fotos não ficam no rascunho.",
         conteudo: (
           <div className="grid gap-3">
             <CampoQuantidade name="peso_retirada" rotulo="Peso na balança" unidade="kg" inteiro={false} padrao={v.peso_retirada} />
-            <EntradaFotos rotulo="Foto da balança (as fotos não ficam no rascunho)" />
+            <EntradaFotos rotulo="Foto da balança" obrigatoria="Fotografe a balança com a carne retirada." />
           </div>
         ),
         valida: (x) => g(x.peso_retirada) > 0 ? null : "Informe o peso da retirada.",

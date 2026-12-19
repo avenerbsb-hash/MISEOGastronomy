@@ -1,4 +1,4 @@
--- Recebimento de proteínas pelo estoque (migração 0041). Rodar depois do 116.
+-- Recebimento de proteínas pelo estoque (migrações 0041 e 0042). Rodar depois do 116.
 \set ON_ERROR_STOP on
 set client_min_messages = notice;
 
@@ -41,42 +41,42 @@ select pg_temp.ok('relatório mostra a temperatura fora do limite',
 \echo '== Regras'
 do $$ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b7', true);
-  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 1',
+  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 1', 'fornecedor', 'Frigorífico Teste',
     'caixas', jsonb_build_array(pg_temp.caixa(10000, 0, 'resfriado', 10, 'aceita'))));
   raise exception 'FALHOU: aceitou resfriado a 10 °C';
 exception when check_violation then raise notice 'OK  temperatura fora do limite não é aceita sem ressalva';
 end $$;
 do $$ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b7', true);
-  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 1',
+  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 1', 'fornecedor', 'Frigorífico Teste',
     'caixas', jsonb_build_array(pg_temp.caixa(10000, 0, 'congelado', -18, 'ressalva'))));
   raise exception 'FALHOU: ressalva sem explicação';
 exception when check_violation then raise notice 'OK  ressalva exige explicação';
 end $$;
 do $$ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b7', true);
-  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 1',
+  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 1', 'fornecedor', 'Frigorífico Teste',
     'caixas', jsonb_build_array(pg_temp.caixa(10000, 0, 'congelado', -18, 'aceita', null, current_date - 1))));
   raise exception 'FALHOU: aceitou produto vencido';
 exception when check_violation then raise notice 'OK  produto vencido só pode ser recusado';
 end $$;
 do $$ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b7', true);
-  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 1',
+  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 1', 'fornecedor', 'Frigorífico Teste',
     'caixas', jsonb_build_array(pg_temp.caixa(500, 600, 'congelado', -18, 'aceita'))));
   raise exception 'FALHOU: papelão mais pesado que a mercadoria';
 exception when check_violation then raise notice 'OK  papelão não pesa mais que a mercadoria';
 end $$;
 do $$ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b7', true);
-  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', ' ',
+  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', ' ', 'fornecedor', 'Frigorífico Teste',
     'caixas', jsonb_build_array(pg_temp.caixa(10000, 0, 'congelado', -18, 'aceita'))));
   raise exception 'FALHOU: sem número da nota';
 exception when check_violation then raise notice 'OK  número da nota obrigatório';
 end $$;
 do $$ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', true);
-  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 1',
+  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 1', 'fornecedor', 'Frigorífico Teste',
     'caixas', jsonb_build_array(pg_temp.caixa(10000, 0, 'congelado', -18, 'aceita'))));
   raise exception 'FALHOU: açougue registrou recebimento';
 exception when insufficient_privilege then raise notice 'OK  só o estoque, a gerência ou o proprietário recebem';
@@ -134,5 +134,36 @@ end $$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b7';
 select pg_temp.ok('recebimento mostra a produção que usou a caixa',
   (select (recebimento_proteina(:'rec_id')->'caixas'->0->>'beneficiamento') is not null));
+
+\echo '== Dados obrigatórios (0042)'
+do $$ begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b7', true);
+  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 2',
+    'caixas', jsonb_build_array(pg_temp.caixa(10000, 0, 'congelado', -18, 'aceita'))));
+  raise exception 'FALHOU: recebimento sem fornecedor';
+exception when check_violation then
+  if sqlerrm not like '%fornecedor%' then raise exception 'FALHOU: erro inesperado: %', sqlerrm; end if;
+  raise notice 'OK  fornecedor obrigatório';
+end $$;
+do $$ begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b7', true);
+  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 2', 'fornecedor', 'F',
+    'caixas', jsonb_build_array(pg_temp.caixa(10000, 0, 'congelado', -18, 'aceita') - 'lote_fabricante')));
+  raise exception 'FALHOU: caixa sem lote';
+exception when check_violation then
+  if sqlerrm not like '%lote%' then raise exception 'FALHOU: erro inesperado: %', sqlerrm; end if;
+  raise notice 'OK  lote da etiqueta obrigatório';
+end $$;
+do $$ begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b7', true);
+  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 2', 'fornecedor', 'F',
+    'caixas', jsonb_build_array(pg_temp.caixa(10000, 0, 'congelado', -18, 'aceita') - 'validade_fabricante')));
+  raise exception 'FALHOU: caixa sem validade';
+exception when check_violation then
+  if sqlerrm not like '%validade%' then raise exception 'FALHOU: erro inesperado: %', sqlerrm; end if;
+  raise notice 'OK  validade da etiqueta obrigatória';
+end $$;
+select pg_temp.ok('recusa não deixa registro pela metade',
+  (select count(*) = 0 from recebimentos_proteina where nota = 'NF 2'));
 
 \echo '== RECEBIMENTO DE PROTEÍNAS OK'

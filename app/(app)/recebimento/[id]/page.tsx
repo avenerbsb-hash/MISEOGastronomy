@@ -42,6 +42,12 @@ export default async function RecebimentoDetalhe({ params, searchParams }: {
   const fotos = (fotosLidas.data ?? []) as { id: string; caminho: string; tipo: string; caixa_numero: number | null }[]
   const urls = fotos.length ? (await supabase.storage.from("porcionados").createSignedUrls(fotos.map((f) => f.caminho), 3600)).data ?? [] : []
   const aceitas = r.caixas.filter((c) => c.decisao !== "recusada")
+  // fotos exigidas: a nota e, de cada caixa, a etiqueta e a balança
+  const temFoto = (tipo: string, caixa: number | null) => fotos.some((f) => f.tipo === tipo && f.caixa_numero === caixa)
+  const faltaNf = !temFoto("nf", null)
+  const faltam = new Map(r.caixas.map((c) => [c.numero,
+    [!temFoto("etiqueta", c.numero) && "etiqueta", !temFoto("balanca", c.numero) && "balança"].filter(Boolean).join(" e ")]))
+  const pendentes = (faltaNf ? 1 : 0) + [...faltam.values()].filter(Boolean).length
   const total = aceitas.reduce((a, c) => a + Number(c.peso_liquido_g), 0)
 
   return (
@@ -68,6 +74,12 @@ export default async function RecebimentoDetalhe({ params, searchParams }: {
         </p>
       ) : null}
 
+      {pendentes ? (
+        <p role="alert" className="rounded-md bg-alta-fundo px-3 py-2 text-sm font-medium text-alta print:hidden">
+          Faltam fotos {[faltaNf && "da nota fiscal", [...faltam.values()].some(Boolean) && "de caixas"].filter(Boolean).join(" e ")}. Anexe no fim da página.
+        </p>
+      ) : null}
+
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Caixas</p><p className="text-2xl font-semibold tabular-nums">{r.caixas.length}</p></div>
         <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Aceito (líquido)</p><p className="text-2xl font-semibold tabular-nums">{kg(total)}</p></div>
@@ -91,6 +103,7 @@ export default async function RecebimentoDetalhe({ params, searchParams }: {
             </p>
             {c.observacao ? <p>{c.observacao}</p> : null}
             {c.beneficiamento ? <p className="text-muted-foreground">Beneficiada na produção nº {c.beneficiamento}.</p> : null}
+            {faltam.get(c.numero) ? <p className="font-medium text-alta print:hidden">Falta foto: {faltam.get(c.numero)}.</p> : null}
           </li>
         ))}
       </ul>
@@ -111,7 +124,8 @@ export default async function RecebimentoDetalhe({ params, searchParams }: {
             ) : null)}
           </ul>
         )}
-        <AnexarFotosRecebimento recebimento={r.id} />
+        <AnexarFotosRecebimento recebimento={r.id} caixas={r.caixas.length}
+          padrao={faltaNf ? { tipo: "nf" } : (() => { const c = r.caixas.find((x) => faltam.get(x.numero)); return c ? { tipo: temFoto("etiqueta", c.numero) ? "balanca" : "etiqueta", caixa: c.numero } : { tipo: "nf" } })()} />
       </section>
     </div>
   )
