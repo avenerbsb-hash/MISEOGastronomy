@@ -77,6 +77,7 @@ try {
   P aceite  'testes/116_beneficiamento.sql'
   P aceite  'testes/117_recebimento_proteinas.sql'
   P aceite  'testes/118_abastecimento.sql'
+  P aceite  'testes/119_piloto_recreio.sql'
   P seed    'supabase/seed/01_insumos_giuli.sql'
   P seed    'testes/20_seed_giuli.sql'
   P seed    'supabase/seed/03_categorias.sql' -Silencioso
