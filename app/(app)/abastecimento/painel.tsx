@@ -129,8 +129,8 @@ export default function Painel({ casa, setor, inicial }: { casa: { id: string, n
       <div role="status">{erro && <p className="alerta">{erro}</p>}{invalido ? <p className="alerta">Corrija os campos em vermelho para salvar. Use números positivos ou zero, com até duas casas decimais.</p> : ocupado ? "Processando…" : salvando ? "Salvando…" : c?.id && !parou.current && <small>{data(c.data)} · {c.origem} · {c.fim ? "Finalizada" : "Alterações salvas"}</small>}</div>
       {["Contagem", "Lista"].includes(aba) && <>
         {aviso && <p className="alerta">{aviso}</p>}
-        {excessosLista.map(x => <p className="alerta" key={x.id}>Confira {x.n} · {nf(x.tot)} contados para mínimo de {nf(x.mn)}</p>)}
-        {!!faltam.length && <p className="alerta">Pedido bloqueado · {faltam.length} bebida(s) em branco. {faltam.map(x => x.n).join(", ")}</p>}
+        {excessosLista.length > 0 && <details><summary>Conferir possíveis excessos ({excessosLista.length})</summary>{excessosLista.map(x => <p className="alerta" key={x.id}>Confira {x.n} · {nf(x.tot)} contados para mínimo de {nf(x.mn)}</p>)}</details>}
+        {!!faltam.length && <p className="alerta">Pedido bloqueado · {faltam.length} bebida(s) em branco. {faltam.slice(0, 3).map(x => x.n).join(", ")}{faltam.length > 3 ? " e mais " + (faltam.length - 3) : ""}</p>}
       </>}
       <fieldset disabled={ocupado || parou.current}>
         {aba === "Contagem" && (!c?.id || c.fim ? <section>
@@ -168,7 +168,7 @@ export default function Painel({ casa, setor, inicial }: { casa: { id: string, n
             {lista.map(({ i, sugerido, q }) => <article key={i.id}><div><strong>{i.name}</strong>
               <small>Sugestão · {nf(sugerido)} {i.unit_label} {conv(sugerido, i.pack, i.unit_label)} {db.gestor && (i.price == null ? " · Sem preço" : " · " + brl(i.price) + " por " + i.unit_label)}</small></div>
               {db.gestor && c.fim ? <label>Pedir<input value={ajustes[i.id] ?? String(q).replace(".", ",")} inputMode="decimal" aria-invalid={isNaN(q)} onChange={e => ajustar({ ...ajustes, [i.id]: e.target.value })} /></label> : nf(q)}</article>)}
-            {db.gestor && <h2>{brl(pedido.reduce((a, x) => a + (x.i.price ?? 0) * x.q, 0))} estimados · {pedido.filter(x => x.i.price != null).length} de {pedido.length} com preço</h2>}
+            {db.gestor && pedido.length > 0 && (pedido.some(x => x.i.price != null) ? <h2>{brl(pedido.reduce((a, x) => a + (x.i.price ?? 0) * x.q, 0))} estimados · {pedido.filter(x => x.i.price != null).length} de {pedido.length} com preço</h2> : <p>Sem preços para estimar o total.</p>)}
             {!lista.length && <p>Nada a pedir.</p>}
             {c.fim && !faltam.length && pedido.length > 0 && lista.every(x => !isNaN(x.q)) && <nav>
               <button onClick={() => window.print()}>Imprimir / PDF</button>
