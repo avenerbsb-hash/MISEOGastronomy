@@ -21,11 +21,11 @@ type Saida = { id: string; numero: number; registrado_em: string; corte: string;
   quantidade: number; motivo: string; observacao: string; registrado_por: string | null
   cancelada_em: string | null; cancelada_por: string | null; motivo_cancelamento: string | null }
 
-// Saídas que não passam pelo Gibar: cozinha e nutrição registram; nutrição e proprietário cancelam
+// Saídas que não passam pelo Gibar: a nutrição registra (a cozinha não, 0044); nutrição e proprietário cancelam
 export default async function Saidas({ searchParams }: { searchParams: Promise<{ registrada?: string }> }) {
-  const s = await exigirFuncao(["cozinha", "nutricao"], true)
+  const s = await exigirFuncao(["nutricao"], true)
   const aviso = await searchParams
-  const registra = temFuncao(s, "cozinha", "nutricao")
+  const registra = temFuncao(s, "nutricao")
   const cancela = temFuncao(s, "nutricao") || ehGestor(s)
   const supabase = await createClient()
   const lista = await supabase.rpc("saidas_porcionados_lista", { p_estab: s.casa.id, p_dias: 30 })

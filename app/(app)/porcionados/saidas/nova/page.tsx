@@ -6,7 +6,7 @@ import { FluxoSaida } from "./fluxo-saida"
 export const metadata: Metadata = { title: "Registrar saída" }
 
 export default async function NovaSaida() {
-  const s = await exigirFuncao(["cozinha", "nutricao"])
+  const s = await exigirFuncao(["nutricao"])
   const cortes = await cortesDaCasa(s.casa.id)
   return <FluxoSaida cortes={cortes} />
 }

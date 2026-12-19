@@ -291,9 +291,9 @@ export async function vincularVenda(chave: string, _: Estado, dados: FormData): 
   return { ok: v === "ignorar" ? "Marcado como sem proteína." : v ? "Ligado." : "Ligação desfeita." }
 }
 
-// Cozinha ou nutrição: saída extraordinária
+// Nutrição: saída extraordinária (a cozinha não registra: as vendas do Gibar baixam sozinhas)
 export async function registrarSaida(_: Estado, dados: FormData): Promise<Estado> {
-  const s = await exigirFuncao(["cozinha", "nutricao"])
+  const s = await exigirFuncao(["nutricao"])
   const corte = String(dados.get("corte") ?? "")
   if (!new RegExp(`^${UUID}$`).test(corte)) return { erro: "Escolha o corte." }
   const tipo = await controles([corte])

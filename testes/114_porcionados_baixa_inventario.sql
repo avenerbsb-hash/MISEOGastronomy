@@ -97,24 +97,30 @@ select importar_vendas('00000000-0000-0000-0000-0000000000e1', 'gibar', jsonb_bu
 select pg_temp.ok('reimportar o dia refaz a baixa (3 × 4 = 12)', pg_temp.saldo(:'ancho') = 8, pg_temp.saldo(:'ancho')::text);
 select pg_temp.ok('produto que sumiu da venda deixa de baixar', pg_temp.saldo(:'picanha') = 0);
 
-\echo '== Saídas extraordinárias'
-set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b3';
+\echo '== Saídas extraordinárias (0044: só a nutrição; a cozinha não registra)'
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
 select registrar_saida_porcionados('00000000-0000-0000-0000-0000000000e1', :'ancho', 1, 'perda', 'Caiu no chão no serviço') as saida \gset
-select pg_temp.ok('saída da cozinha baixa o estoque', pg_temp.saldo(:'ancho') = 7);
+select pg_temp.ok('saída da nutrição baixa o estoque', pg_temp.saldo(:'ancho') = 7);
+do $$ begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b3', true);
+  perform registrar_saida_porcionados('00000000-0000-0000-0000-0000000000e1', (select id from cortes_porcionados where nome = 'Ancho T'), 1, 'perda', 'teste');
+  raise exception 'FALHOU: cozinha registrou saída';
+exception when insufficient_privilege then raise notice 'OK  cozinha não registra saída (as vendas baixam sozinhas)';
+end $$;
 do $$ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', true);
   perform registrar_saida_porcionados('00000000-0000-0000-0000-0000000000e1', (select id from cortes_porcionados where nome = 'Ancho T'), 1, 'perda', 'teste');
   raise exception 'FALHOU: açougue registrou saída';
-exception when insufficient_privilege then raise notice 'OK  saída só pela cozinha ou nutrição';
+exception when insufficient_privilege then raise notice 'OK  açougue não registra saída';
 end $$;
 do $$ begin
-  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b3', true);
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', true);
   perform registrar_saida_porcionados('00000000-0000-0000-0000-0000000000e1', (select id from cortes_porcionados where nome = 'Ancho T'), 0.5, 'perda', 'meia porção');
   raise exception 'FALHOU: meia porção aceita';
 exception when check_violation then raise notice 'OK  saída de porção é inteira';
 end $$;
 do $$ begin
-  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b3', true);
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', true);
   perform registrar_saida_porcionados('00000000-0000-0000-0000-0000000000e1', (select id from cortes_porcionados where nome = 'Ancho T'), 1, 'cortesia', '');
   raise exception 'FALHOU: saída sem justificativa';
 exception when check_violation then raise notice 'OK  saída exige justificativa';
@@ -130,7 +136,7 @@ select cancelar_saida_porcionados(:'saida', 'Porção achada na câmara');
 select pg_temp.ok('saída cancelada volta ao saldo e fica registrada', pg_temp.saldo(:'ancho') = 8
   and (select cancelada_por = '00000000-0000-0000-0000-0000000000b2' from saidas_porcoes where id = :'saida'));
 select pg_temp.ok('lista de saídas mostra quem registrou e quem cancelou',
-  (select registrado_por = 'Cozinheiro' and cancelada_por = 'Gabriela' and motivo_cancelamento is not null
+  (select registrado_por = 'Gabriela' and cancelada_por = 'Gabriela' and motivo_cancelamento is not null
      from saidas_porcionados_lista('00000000-0000-0000-0000-0000000000e1') where id = :'saida'));
 do $$ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', true);
@@ -226,7 +232,7 @@ set role authenticated;
 select (select count(*) from saidas_porcoes) as co_saidas, (select count(*) from vinculos_venda_pratos) as co_vinc,
        (select count(*) from inventarios_porcoes) as co_inv \gset
 reset role;
-select pg_temp.ok('cozinha vê saídas, não vê ligações nem inventários', :co_saidas > 0 and :co_vinc = 0 and :co_inv = 0);
+select pg_temp.ok('cozinha não vê saídas, ligações nem inventários', :co_saidas = 0 and :co_vinc = 0 and :co_inv = 0);
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b5';
 set role authenticated;
 select (select count(*) from inventarios_porcoes) as ct_inv, (select count(*) from saidas_porcoes) as ct_saidas,

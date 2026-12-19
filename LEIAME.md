@@ -101,6 +101,10 @@ Aves/Frango, Pescados/Peixes/Frutos do mar, Cordeiro/Caprino, Carnes ou Proteín
 ficam de fora. Para incluir uma proteína, coloque o insumo numa dessas categorias. O banco recusa caixa recebida de
 produto que não seja proteína.
 
+A cozinha não registra saída (migração 0044): o consumo das porções baixa sozinho pelas vendas importadas do Gibar. A
+cozinha só consulta as porções disponíveis. Perda, vencimento, refeição da equipe e cortesia são registrados pela
+nutrição, que também cancela; a gerência consulta.
+
 Testes locais: `testes/rodar.sh` (Postgres 16 descartável). Saída esperada: "TODOS OS TESTES PASSARAM", "CMV DE REFERÊNCIA OK", "CORREÇÕES 0005 OK", "CORREÇÕES 0006 OK", "SEED OK", "CATEGORIAS OK" e "RECEBIMENTO OK". O GitHub Actions roda os mesmos testes a cada envio.
 No Windows (com o PostgreSQL 16 instalado): `powershell -ExecutionPolicy Bypass -File testes\rodar.ps1` — termina com "TUDO OK" ou "TESTES FALHARAM".
 `ferramentas/` tem o leitor do PDF do xFácil e as regras de agrupamento usadas para gerar o seed.

@@ -65,17 +65,18 @@ export default async function InicioSetor() {
               rotulo="Conferir produções" descricao={nAguardando ? "Produções do açougue esperando você" : "Nenhuma pendente"} contador={nAguardando} />
             <AcaoGrande href="/porcionados" icone={<Layers />} rotulo="Estoque de porções" />
             <AcaoGrande href="/porcionados/inventario" icone={<ListChecks />} rotulo="Inventários" descricao="Contado × esperado" />
+            <AcaoGrande href="/porcionados/saidas/nova" icone={<ArrowUpRight />} rotulo="Registrar perda ou descarte" descricao="Validade, perda, equipe, cortesia" />
+            <AcaoGrande href="/porcionados/saidas" icone={<ArrowUpRight />} rotulo="Saídas registradas" />
           </GrupoAcoes>
         </>
       ) : null}
 
-      {cozinha || nutricao ? (
+      {/* a cozinha só consulta: o consumo das porções baixa sozinho pelas vendas do Gibar */}
+      {cozinha ? (
         <>
           <Titulo>Cozinha</Titulo>
           <GrupoAcoes>
-            {cozinha ? <AcaoGrande href="/porcionados" icone={<Layers />} rotulo="Porções disponíveis" /> : null}
-            <AcaoGrande href="/porcionados/saidas/nova" icone={<ArrowUpRight />} rotulo="Registrar saída" descricao="Validade, perda, equipe, cortesia" />
-            <AcaoGrande href="/porcionados/saidas" icone={<ArrowUpRight />} rotulo="Saídas registradas" />
+            <AcaoGrande href="/porcionados" icone={<Layers />} rotulo="Porções disponíveis" descricao="O que é vendido baixa sozinho pelo Gibar" />
           </GrupoAcoes>
         </>
       ) : null}

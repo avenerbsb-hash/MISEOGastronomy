@@ -27,7 +27,7 @@ export function Central({ s, nAguardando, nDevolvidas }: { s: Sessao; nAguardand
     ...(nutricao || gerencia ? [{ href: "/porcionados/conferencia", titulo: "Conferência", descricao: "Receber a produção do açougue", icone: ClipboardCheck, de: ["nutricao"] as Funcao[],
       contador: nAguardando, aviso: "aguardando" }] : []),
     ...(temFuncao(s, "nutricao", "cozinha") || gerencia ? [{ href: "/porcionados", titulo: "Estoque de porções", descricao: "Saldo por corte, lotes e validade", icone: Boxes, de: ["cozinha"] as Funcao[] }] : []),
-    ...(temFuncao(s, "nutricao", "cozinha") || gerencia ? [{ href: "/porcionados/saidas", titulo: "Movimentações", descricao: "Saídas por perda, validade e equipe", icone: ArrowUpRight, de: ["cozinha"] as Funcao[] }] : []),
+    ...(nutricao || gerencia ? [{ href: "/porcionados/saidas", titulo: "Movimentações", descricao: "Saídas por perda, validade e equipe", icone: ArrowUpRight, de: ["nutricao"] as Funcao[] }] : []),
     ...(temFuncao(s, "inventario", "nutricao") || gerencia ? [{ href: "/porcionados/inventario", titulo: "Inventário", descricao: "Contagem cega das porções", icone: ListChecks, de: ["inventario"] as Funcao[] }] : []),
   ]
   const gestao: Cartao[] = [
