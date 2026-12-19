@@ -95,6 +95,12 @@ da nota fiscal e, de cada caixa, foto da etiqueta e da balança; fornecedor, lot
 também no banco. No beneficiamento, a foto da balança na retirada é obrigatória. Se alguma foto falhar no envio, o
 relatório do recebimento aponta qual falta e permite anexá-la à caixa certa.
 
+Só proteínas (migração 0043): as listas de produto do recebimento, do beneficiamento e da produção simples mostram só
+proteínas, isto é, insumos (ativos, em peso) cuja categoria, ou a categoria acima dela, é de carne: Bovino, Suíno,
+Aves/Frango, Pescados/Peixes/Frutos do mar, Cordeiro/Caprino, Carnes ou Proteínas. Laticínios e proteínas vegetais
+ficam de fora. Para incluir uma proteína, coloque o insumo numa dessas categorias. O banco recusa caixa recebida de
+produto que não seja proteína.
+
 Testes locais: `testes/rodar.sh` (Postgres 16 descartável). Saída esperada: "TODOS OS TESTES PASSARAM", "CMV DE REFERÊNCIA OK", "CORREÇÕES 0005 OK", "CORREÇÕES 0006 OK", "SEED OK", "CATEGORIAS OK" e "RECEBIMENTO OK". O GitHub Actions roda os mesmos testes a cada envio.
 No Windows (com o PostgreSQL 16 instalado): `powershell -ExecutionPolicy Bypass -File testes\rodar.ps1` — termina com "TUDO OK" ou "TESTES FALHARAM".
 `ferramentas/` tem o leitor do PDF do xFácil e as regras de agrupamento usadas para gerar o seed.

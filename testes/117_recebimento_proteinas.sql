@@ -1,4 +1,4 @@
--- Recebimento de proteínas pelo estoque (migrações 0041 e 0042). Rodar depois do 116.
+-- Recebimento de proteínas pelo estoque (migrações 0041, 0042 e 0043). Rodar depois do 116.
 \set ON_ERROR_STOP on
 set client_min_messages = notice;
 
@@ -13,6 +13,16 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
 insert into auth.users values ('00000000-0000-0000-0000-0000000000b7', 'estoque.alma@jf.test');
 insert into perfis (user_id, nome) values ('00000000-0000-0000-0000-0000000000b7', 'Estoquista');
 select definir_acesso_nivel('00000000-0000-0000-0000-0000000000b7', '00000000-0000-0000-0000-0000000000e1', 2);
+
+-- categorias (0043): Contrafilé em Proteínas e laticínios › Bovino; açúcar e queijo não são proteína
+insert into categorias (id, nome, escopo) values ('00000000-0000-0000-0000-00000000c0a0', 'Proteínas e laticínios', 'insumo');
+insert into categorias (id, nome, escopo, pai_id) values
+  ('00000000-0000-0000-0000-00000000c0a1', 'Bovino', 'insumo', '00000000-0000-0000-0000-00000000c0a0'),
+  ('00000000-0000-0000-0000-00000000c0a2', 'Laticínios', 'insumo', '00000000-0000-0000-0000-00000000c0a0'),
+  ('00000000-0000-0000-0000-00000000c0a3', 'Proteínas vegetais (tofu, PTS)', 'insumo', '00000000-0000-0000-0000-00000000c0a0');
+update insumos set categoria_id = '00000000-0000-0000-0000-00000000c0a1' where id = '00000000-0000-0000-0000-0000000000c1';
+update insumos set categoria_id = '00000000-0000-0000-0000-00000000c0a2' where id = '00000000-0000-0000-0000-0000000000c3';
+update insumos set categoria_id = '00000000-0000-0000-0000-00000000c0a3' where id = '00000000-0000-0000-0000-0000000000c4';
 
 create or replace function pg_temp.caixa(p_bruto numeric, p_papelao numeric, p_cons text, p_temp numeric, p_dec text,
                                          p_obs text default null, p_validade date default current_date + 60) returns jsonb
@@ -165,5 +175,24 @@ exception when check_violation then
 end $$;
 select pg_temp.ok('recusa não deixa registro pela metade',
   (select count(*) = 0 from recebimentos_proteina where nota = 'NF 2'));
+
+\echo '== Só proteínas (0043)'
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b7';
+select pg_temp.ok('lista de proteínas tem o contrafilé (Bovino)',
+  exists (select 1 from proteinas() where id = '00000000-0000-0000-0000-0000000000c1'));
+select pg_temp.ok('lista não tem laticínio, proteína vegetal nem mercearia',
+  not exists (select 1 from proteinas() where id in ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000c4')));
+select pg_temp.ok('categoria-mãe "Proteínas e laticínios" sozinha não conta',
+  not calc.categoria_proteina('00000000-0000-0000-0000-00000000c0a0'));
+do $$ begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b7', true);
+  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 3', 'fornecedor', 'F',
+    'caixas', jsonb_build_array(pg_temp.caixa(10000, 0, 'congelado', -18, 'aceita')
+                                || '{"insumo_id": "00000000-0000-0000-0000-0000000000c3"}'::jsonb)));
+  raise exception 'FALHOU: recebeu caixa de produto que não é proteína';
+exception when check_violation then
+  if sqlerrm not like '%proteína%' then raise exception 'FALHOU: erro inesperado: %', sqlerrm; end if;
+  raise notice 'OK  caixa só de proteína';
+end $$;
 
 \echo '== RECEBIMENTO DE PROTEÍNAS OK'

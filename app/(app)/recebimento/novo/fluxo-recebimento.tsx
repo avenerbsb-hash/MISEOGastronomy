@@ -101,6 +101,7 @@ export function FluxoRecebimento({ casa, insumos, hoje, rascunho }: {
                   {insumos.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}
                 </Selecao>
               </Campo>
+              {!insumos.length ? <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">Nenhuma proteína cadastrada. Peça à gerência para colocar as carnes numa categoria de proteína (Bovino, Suíno, Aves, Pescados…).</p> : null}
               <div className="grid grid-cols-2 gap-2">
                 <Campo rotulo="Lote">
                   <Entrada key={`lote${ant("lote") ?? ""}`} name={`c${k}_lote`} required maxLength={60} autoComplete="off" defaultValue={(v[`c${k}_lote`] || ant("lote"))} className="h-14 text-base" />
