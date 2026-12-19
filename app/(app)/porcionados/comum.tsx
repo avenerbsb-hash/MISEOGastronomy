@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils"
-import { numero } from "@/lib/formato"
 import { createClient } from "@/lib/supabase/server"
+import { campoQtd, kgCampo, nomeCorte, qtdCampo, type Corte } from "./formatos"
+export * from "./formatos"
 import { Entrada } from "@/components/campos"
 
 export type StatusProducao = "aguardando" | "reconferencia" | "recebida" | "recebida_com_divergencia" | "recusada"
@@ -18,26 +19,11 @@ export function SeloStatus({ status }: { status: string }) {
   return <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold", s.classe)}>{s.rotulo}</span>
 }
 
-// gramas → "4,8 kg" (ou "600 g" abaixo de 1 kg)
-export function peso(g: number | null | undefined): string {
-  if (g == null) return "—"
-  return Number(g) >= 1000 ? `${numero(Number(g) / 1000)} kg` : `${numero(Number(g))} g`
-}
-
-// gramas → valor em kg para preencher campo ("4,8")
-export function kgCampo(g: number | null | undefined): string {
-  return g == null ? "" : String(Number(g) / 1000).replace(".", ",")
-}
-
 export type Resumo = {
   id: string; numero: number; status: StatusProducao; produzido_em: string; produzido_por: string; produtor: string | null
   conferente: string | null; conferido_em: string | null; validade: string; cortes: number
   porcoes_produzidas: number; porcoes_recebidas: number | null; motivo_reconferencia: string | null
 }
-
-// porcao: porções de gramatura fixa · peso: gramas · unidade: unidades (gramatura = peso médio, opcional)
-export type Controle = "porcao" | "peso" | "unidade"
-export type Corte = { id: string; nome: string; controle: Controle; gramatura_g: number | null; insumo_id: string | null; estabelecimento_id: string | null; ativo: boolean }
 
 // Cortes que valem na casa (os do grupo e os só da casa)
 export async function cortesDaCasa(casa: string, soAtivos = true): Promise<Corte[]> {
@@ -47,33 +33,6 @@ export async function cortesDaCasa(casa: string, soAtivos = true): Promise<Corte
   if (soAtivos) q = q.eq("ativo", true)
   const { data } = await q.order("nome").order("gramatura_g")
   return (data ?? []) as Corte[]
-}
-
-export function nomeCorte(c: { nome: string; gramatura_g: number | null; controle?: Controle }): string {
-  if (c.controle === "peso") return `${c.nome} (a peso)`
-  if (c.controle === "unidade") return `${c.nome} (unidade)`
-  return `${c.nome} ${numero(c.gramatura_g)} g`
-}
-
-// Quantidade na unidade do corte: "24 porções", "1,85 kg", "40 un."
-export function qtd(q: number | null | undefined, controle: Controle | undefined): string {
-  if (q == null) return "—"
-  if (controle === "peso") return peso(q)
-  if (controle === "unidade") return `${numero(q)} un.`
-  return `${numero(q)} ${Number(q) === 1 ? "porção" : "porções"}`
-}
-
-// Rótulo e dica do campo de quantidade
-export function campoQtd(controle: Controle): { rotulo: string; dica: string; modo: "numeric" | "decimal" } {
-  if (controle === "peso") return { rotulo: "kg", dica: "ex.: 1,85", modo: "decimal" }
-  if (controle === "unidade") return { rotulo: "unid.", dica: "0", modo: "numeric" }
-  return { rotulo: "porções", dica: "0", modo: "numeric" }
-}
-
-// Valor guardado → valor do campo (peso em kg)
-export function qtdCampo(q: number | null | undefined, controle: Controle): string {
-  if (q == null) return ""
-  return controle === "peso" ? kgCampo(q) : String(q)
 }
 
 // Endereços temporários (1 h) das fotos de uma produção, no bucket privado

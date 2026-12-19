@@ -5,10 +5,12 @@ import { createClient } from "@/lib/supabase/server"
 import { exigirFuncao, temFuncao } from "@/lib/sessao"
 import { dataCurta, dataHora } from "@/lib/formato"
 import { FormAcao, BotaoEnviar } from "@/components/form-acao"
-import { AreaTexto, Campo, Entrada } from "@/components/campos"
+import { AreaTexto } from "@/components/campos"
 import { EntradaFotos } from "@/components/entrada-fotos"
-import { anexarFotos, conferirProducao, pedirReconferencia, recusarProducao } from "../../actions"
-import { campoQtd, cortesDaCasa, Fotos, fotosDaProducao, kgCampo, nomeCorte, peso, qtd, SeloStatus, type Resumo } from "../../comum"
+import { anexarFotos, pedirReconferencia, recusarProducao } from "../../actions"
+import { lerRascunho } from "../../../rascunho"
+import { cortesDaCasa, Fotos, fotosDaProducao, nomeCorte, peso, qtd, SeloStatus, type Resumo } from "../../comum"
+import { FluxoConferencia } from "./fluxo-conferencia"
 
 export const metadata: Metadata = { title: "Conferir produção" }
 
@@ -20,12 +22,13 @@ export default async function ConferirProducao({ params }: { params: Promise<{ i
   const { id } = await params
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound()
   const supabase = await createClient()
-  const [resumo, dados, itens, cortes, fotos] = await Promise.all([
+  const [resumo, dados, itens, cortes, fotos, rascunho] = await Promise.all([
     supabase.rpc("producoes_porcionados_resumo", { p_estab: s.casa.id, p_id: id }),
     supabase.from("producoes_porcionados").select("lote_origem, peso_bruto_g, aparas_g, aparas_recebidas_g, observacao, parecer, insumos(nome)").eq("id", id).maybeSingle(),
     supabase.from("producao_porcionados_itens").select("id, corte_id, quantidade_produzida, peso_total_g, quantidade_recebida, nao_conformidade").eq("producao_id", id),
     cortesDaCasa(s.casa.id, false),
     fotosDaProducao(id),
+    lerRascunho(s.casa.id, "conferencia", id),
   ])
   const p = ((resumo.data ?? []) as Resumo[])[0]
   if (!p || !dados.data) notFound()
@@ -43,7 +46,7 @@ export default async function ConferirProducao({ params }: { params: Promise<{ i
   const conferida = p.status !== "aguardando" && p.status !== "reconferencia"
 
   return (
-    <div className="grid gap-5">
+    <div className="mx-auto grid w-full max-w-xl gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <Link href="/porcionados/conferencia" className="text-sm text-muted-foreground hover:underline">← Conferência</Link>
@@ -63,39 +66,10 @@ export default async function ConferirProducao({ params }: { params: Promise<{ i
 
       {podeConferir ? (
         <>
-          <FormAcao acao={conferirProducao.bind(null, id)} limparAoSalvar={false} className="gap-4">
-            <div className="overflow-x-auto rounded-xl border">
-              <table className="w-full min-w-[36rem] text-sm">
-                <thead className="bg-muted/50 text-xs text-muted-foreground">
-                  <tr><th className="px-3 py-2 text-left font-normal">Corte</th><th className="px-2 py-2 text-right font-normal">Produzido</th>
-                    <th className="px-2 py-2 text-center font-normal">Recebido</th><th className="px-3 py-2 text-left font-normal">Não conformidade (opcional)</th></tr>
-                </thead>
-                <tbody className="divide-y">
-                  {lista.map((i) => (
-                    <tr key={i.id}>
-                      <td className="px-3 py-2 font-medium">{nome(i)}{i.peso_total_g ? <span className="block text-xs font-normal text-muted-foreground">{peso(i.peso_total_g)} informados</span> : null}</td>
-                      <td className="px-2 py-2 text-right tabular-nums">{qtd(i.quantidade_produzida, controle(i))}</td>
-                      <td className="px-2 py-2">
-                        <Entrada name={`rec_${i.id}`} required inputMode={campoQtd(controle(i)).modo} aria-label={`Recebido em ${campoQtd(controle(i)).rotulo}: ${nome(i)}`} className="mx-auto h-11 w-24 text-center" />
-                        <span className="mt-0.5 block text-center text-[11px] text-muted-foreground">em {campoQtd(controle(i)).rotulo}</span>
-                      </td>
-                      <td className="px-3 py-2"><Entrada name={`nc_${i.id}`} maxLength={200} aria-label={`Não conformidade: ${nome(i)}`} placeholder="ex.: gramatura abaixo, cor alterada" className="h-11" /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="text-xs text-muted-foreground">Conte (ou pese, nos itens a peso, em kg) e digite o que recebeu de cada corte; 0 se não recebeu ou recusou. Qualquer diferença, mesmo de uma porção, fica registrada como divergência.</p>
-            <div className="grid gap-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
-              <Campo rotulo="Aparas sem destinação recebidas (kg)" dica={`Açougue informou ${peso(d.aparas_g)}.`}>
-                <Entrada name="aparas_recebidas" inputMode="decimal" defaultValue={kgCampo(d.aparas_g)} className="h-11" />
-              </Campo>
-              <Campo rotulo="Parecer (opcional)"><AreaTexto name="parecer" maxLength={500} className="min-h-11" /></Campo>
-            </div>
-            <EntradaFotos />
-            <div><BotaoEnviar className="h-11 px-5" enviando="Registrando…">Confirmar recebimento</BotaoEnviar></div>
-          </FormAcao>
+          <FluxoConferencia casa={s.casa.id} producao={id} numero={p.numero} aparasInformadas={Number(d.aparas_g)} rascunho={rascunho}
+            itens={lista.map((i) => ({ id: i.id, nome: nome(i), controle: controle(i), produzida: Number(i.quantidade_produzida), peso_total_g: i.peso_total_g }))} />
 
+          <p className="text-center text-xs text-muted-foreground">Algo errado com a produção inteira?</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <details className="rounded-xl border p-4">
               <summary className="cursor-pointer text-sm font-medium">Pedir reconferência ao açougue</summary>

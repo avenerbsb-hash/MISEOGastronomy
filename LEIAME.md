@@ -56,6 +56,13 @@ com justificativa; nutrição ou proprietário cancelam com motivo. Quem tem a f
 cega em **Inventário de porções**, sem ver o saldo; nutrição e gerência veem contado × esperado quando as
 vendas do dia considerado chegam. Auditoria em R$ e painel vêm na fatia 3.
 
+Telas em etapas e rascunhos (migração 0039): as telas de operação (nova produção do açougue, conferência da
+nutrição, contagem de inventário e registro de saída) são assistentes de uma pergunta por tela, pensados para o
+celular (`components/assistente.tsx`). Cada etapa é conferida antes de avançar. Produção, conferência e
+inventário guardam um rascunho a cada etapa na tabela `rascunhos` (só o próprio usuário lê; apagados após 14
+dias ou quando o registro é enviado), e a pessoa retoma de onde parou. Quem entra só com funções de setor cai em
+**Início** (`/porcionados/inicio`), com as tarefas de cada função que tem.
+
 Testes locais: `testes/rodar.sh` (Postgres 16 descartável). Saída esperada: "TODOS OS TESTES PASSARAM", "CMV DE REFERÊNCIA OK", "CORREÇÕES 0005 OK", "CORREÇÕES 0006 OK", "SEED OK", "CATEGORIAS OK" e "RECEBIMENTO OK". O GitHub Actions roda os mesmos testes a cada envio.
 No Windows (com o PostgreSQL 16 instalado): `powershell -ExecutionPolicy Bypass -File testes\rodar.ps1` — termina com "TUDO OK" ou "TESTES FALHARAM".
 `ferramentas/` tem o leitor do PDF do xFácil e as regras de agrupamento usadas para gerar o seed.

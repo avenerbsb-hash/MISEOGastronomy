@@ -58,6 +58,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   // Proteínas porcionadas (0037): cada setor vê só a sua parte; a gerência acompanha a conferência e o estoque
   const aConferir = producoes?.count ?? 0
   const setor: ItemMenu[] = [
+    ...(s.funcoes.length ? [{ href: "/porcionados/inicio", rotulo: s.papel === "setor" ? "Início" : "Tarefas do setor" }] : []),
     ...(temFuncao(s, "acougue") ? [{ href: "/porcionados/producao", rotulo: "Produção do açougue" }] : []),
     ...(temFuncao(s, "nutricao") || custos ? [{ href: "/porcionados/conferencia", rotulo: "Conferência", contador: aConferir, aviso: "produções para conferir" }] : []),
     ...(temFuncao(s, "nutricao", "cozinha") || custos ? [{ href: "/porcionados", rotulo: "Porções" }] : []),

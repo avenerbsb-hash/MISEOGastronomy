@@ -1,0 +1,93 @@
+import type { Metadata } from "next"
+import { ArrowUpRight, Beef, ClipboardCheck, Layers, ListChecks, Play, Plus, RotateCcw } from "lucide-react"
+import { createClient } from "@/lib/supabase/server"
+import { exigirFuncao, temFuncao } from "@/lib/sessao"
+import { AcaoGrande, GrupoAcoes } from "@/components/acoes-grandes"
+
+export const metadata: Metadata = { title: "Início" }
+
+// Tela inicial de quem trabalha no setor: só as ações da própria função, em botões grandes
+export default async function InicioSetor() {
+  const s = await exigirFuncao(["acougue", "nutricao", "cozinha", "inventario"])
+  const supabase = await createClient()
+  const acougue = temFuncao(s, "acougue")
+  const nutricao = temFuncao(s, "nutricao")
+  const cozinha = temFuncao(s, "cozinha")
+  const inventario = temFuncao(s, "inventario")
+  const [aguardando, devolvidas, rascunhos] = await Promise.all([
+    nutricao
+      ? supabase.from("producoes_porcionados").select("id", { count: "exact", head: true })
+          .eq("estabelecimento_id", s.casa.id).eq("status", "aguardando").neq("produzido_por", s.userId)
+      : null,
+    acougue
+      ? supabase.from("producoes_porcionados").select("id", { count: "exact", head: true })
+          .eq("estabelecimento_id", s.casa.id).eq("status", "reconferencia").eq("produzido_por", s.userId)
+      : null,
+    supabase.from("rascunhos").select("tipo, chave").eq("estabelecimento_id", s.casa.id),
+  ])
+  const meus = (rascunhos.data ?? []) as { tipo: string; chave: string }[]
+  const tem = (tipo: string) => meus.some((r) => r.tipo === tipo)
+  const conferenciasAbertas = meus.filter((r) => r.tipo === "conferencia")
+  const nAguardando = aguardando?.count ?? 0
+  const nDevolvidas = devolvidas?.count ?? 0
+  const varias = [acougue, nutricao, cozinha, inventario].filter(Boolean).length > 1
+  const Titulo = ({ children }: { children: React.ReactNode }) => varias ? <h2 className="mt-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{children}</h2> : null
+
+  return (
+    <div className="mx-auto grid w-full max-w-xl gap-3">
+      <div className="mb-2">
+        <h1 className="text-2xl font-semibold">Olá, {s.nome.split(" ")[0] || "equipe"}!</h1>
+        <p className="text-sm text-muted-foreground">{s.casa.nome}</p>
+      </div>
+
+      {acougue ? (
+        <>
+          <Titulo>Açougue</Titulo>
+          <GrupoAcoes>
+            {tem("producao") ? <AcaoGrande href="/porcionados/producao/nova" tom="principal" icone={<Play />} rotulo="Continuar produção" descricao="Você parou no meio" /> : null}
+            <AcaoGrande href="/porcionados/producao/nova?nova=1" tom={tem("producao") ? "padrao" : "principal"} icone={<Plus />} rotulo="Nova produção" />
+            {nDevolvidas ? <AcaoGrande href="/porcionados/producao" tom="alerta" icone={<RotateCcw />} rotulo="Corrigir produção" descricao="A nutrição pediu reconferência" contador={nDevolvidas} /> : null}
+            <AcaoGrande href="/porcionados/producao" icone={<Beef />} rotulo="Minhas produções" />
+          </GrupoAcoes>
+        </>
+      ) : null}
+
+      {nutricao ? (
+        <>
+          <Titulo>Nutrição</Titulo>
+          <GrupoAcoes>
+            {conferenciasAbertas.length ? (
+              <AcaoGrande href={`/porcionados/conferencia/${conferenciasAbertas[0].chave}`} tom="principal" icone={<Play />} rotulo="Continuar conferência" descricao="Você parou no meio" />
+            ) : null}
+            <AcaoGrande href="/porcionados/conferencia" tom={nAguardando && !conferenciasAbertas.length ? "principal" : "padrao"} icone={<ClipboardCheck />}
+              rotulo="Conferir produções" descricao={nAguardando ? "Produções do açougue esperando você" : "Nenhuma pendente"} contador={nAguardando} />
+            <AcaoGrande href="/porcionados" icone={<Layers />} rotulo="Estoque de porções" />
+            <AcaoGrande href="/porcionados/inventario" icone={<ListChecks />} rotulo="Inventários" descricao="Contado × esperado" />
+          </GrupoAcoes>
+        </>
+      ) : null}
+
+      {cozinha || nutricao ? (
+        <>
+          <Titulo>Cozinha</Titulo>
+          <GrupoAcoes>
+            {cozinha ? <AcaoGrande href="/porcionados" icone={<Layers />} rotulo="Porções disponíveis" /> : null}
+            <AcaoGrande href="/porcionados/saidas/nova" icone={<ArrowUpRight />} rotulo="Registrar saída" descricao="Validade, perda, equipe, cortesia" />
+            <AcaoGrande href="/porcionados/saidas" icone={<ArrowUpRight />} rotulo="Saídas registradas" />
+          </GrupoAcoes>
+        </>
+      ) : null}
+
+      {inventario ? (
+        <>
+          <Titulo>Inventário</Titulo>
+          <GrupoAcoes>
+            {tem("inventario") ? <AcaoGrande href="/porcionados/inventario/contar" tom="principal" icone={<Play />} rotulo="Continuar contagem" descricao="Você parou no meio" /> : null}
+            <AcaoGrande href="/porcionados/inventario/contar?nova=1" tom={tem("inventario") ? "padrao" : "principal"} icone={<Plus />} rotulo="Nova contagem" />
+            <AcaoGrande href="/porcionados/inventario" icone={<ListChecks />} rotulo="Minhas contagens" />
+          </GrupoAcoes>
+        </>
+      ) : null}
+    </div>
+  )
+}

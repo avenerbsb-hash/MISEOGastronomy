@@ -2,12 +2,11 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { exigirFuncao } from "@/lib/sessao"
-import { dataCurta, dataHora, hojeSP } from "@/lib/formato"
-import { FormAcao, BotaoEnviar } from "@/components/form-acao"
-import { AreaTexto, Campo, Entrada, Selecao } from "@/components/campos"
-import { EntradaFotos } from "@/components/entrada-fotos"
-import { registrarProducao } from "../actions"
-import { cortesDaCasa, LinhasCortes, SeloStatus, type Resumo } from "../comum"
+import { Play, Plus } from "lucide-react"
+import { dataCurta, dataHora } from "@/lib/formato"
+import { AcaoGrande, GrupoAcoes } from "@/components/acoes-grandes"
+import { lerRascunho } from "../../rascunho"
+import { SeloStatus, type Resumo } from "../comum"
 
 export const metadata: Metadata = { title: "Produção do açougue" }
 
@@ -16,19 +15,17 @@ export default async function ProducaoAcougue({ searchParams }: { searchParams: 
   const s = await exigirFuncao(["acougue"])
   const aviso = await searchParams
   const supabase = await createClient()
-  const [cortes, insumos, resumo] = await Promise.all([
-    cortesDaCasa(s.casa.id),
-    supabase.from("insumos").select("id, nome").eq("dimensao", "massa").eq("ativo", true).order("nome").limit(1000),
+  const [resumo, rascunho] = await Promise.all([
     supabase.rpc("producoes_porcionados_resumo", { p_estab: s.casa.id, p_status: null, p_limite: 30 }),
+    lerRascunho(s.casa.id, "producao"),
   ])
   if (resumo.error) return <p className="text-sm text-muted-foreground">O módulo de porcionados ainda não está ativo nesta base (migração 0037).</p>
   // só as próprias (quem também é da nutrição vê as da casa toda na Conferência)
   const minhas = ((resumo.data ?? []) as Resumo[]).filter((p) => p.produzido_por === s.userId)
   const corrigir = minhas.filter((p) => p.status === "reconferencia")
-  const validadePadrao = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10)
 
   return (
-    <div className="grid gap-5">
+    <div className="mx-auto grid w-full max-w-xl gap-5">
       <div>
         <h1 className="text-xl font-semibold">Produção do açougue</h1>
         <p className="text-sm text-muted-foreground">Registre o beneficiamento finalizado. A nutrição confere e só o que ela receber entra no estoque da cozinha.</p>
@@ -50,36 +47,14 @@ export default async function ProducaoAcougue({ searchParams }: { searchParams: 
         </section>
       ) : null}
 
-      <section className="grid gap-3 rounded-xl border p-4">
-        <h2 className="text-base font-semibold">Nova produção</h2>
-        {!cortes.length ? (
-          <p className="text-sm text-muted-foreground">Nenhum corte cadastrado para esta casa. Peça ao administrador ou ao proprietário para cadastrar os cortes e gramaturas.</p>
-        ) : (
-          <FormAcao acao={registrarProducao} limparAoSalvar={false} className="gap-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Campo rotulo="Proteína de origem">
-                <Selecao name="insumo_id" defaultValue="" className="h-11">
-                  <option value="">—</option>
-                  {((insumos.data ?? []) as { id: string; nome: string }[]).map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}
-                </Selecao>
-              </Campo>
-              <Campo rotulo="Lote ou nota da proteína"><Entrada name="lote_origem" maxLength={60} placeholder="ex.: NF 1285" className="h-11" /></Campo>
-              <Campo rotulo="Peso bruto (kg)"><Entrada name="peso_bruto" inputMode="decimal" placeholder="ex.: 12,5" className="h-11" /></Campo>
-              <Campo rotulo="Validade das porções"><Entrada name="validade" type="date" required min={hojeSP()} defaultValue={validadePadrao} className="h-11" /></Campo>
-            </div>
-
-            <p className="text-xs text-muted-foreground">Preencha só os cortes que produziu. Porções e unidades em números inteiros; itens a peso em kg.</p>
-            <LinhasCortes cortes={cortes} />
-
-            <div className="grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
-              <Campo rotulo="Aparas sem destinação (kg)" dica="Aparas com destino (ex.: hambúrguer) entram como corte a peso, na lista acima."><Entrada name="aparas" inputMode="decimal" placeholder="0" className="h-11" /></Campo>
-              <Campo rotulo="Observação (opcional)"><AreaTexto name="observacao" maxLength={500} className="min-h-11" /></Campo>
-            </div>
-            <EntradaFotos />
-            <div><BotaoEnviar className="h-11 px-5" enviando="Enviando para conferência…">Finalizar e enviar para conferência</BotaoEnviar></div>
-          </FormAcao>
-        )}
-      </section>
+      <GrupoAcoes>
+        {rascunho ? (
+          <AcaoGrande href="/porcionados/producao/nova" tom="principal" icone={<Play />} rotulo="Continuar produção"
+            descricao={`Rascunho salvo em ${dataHora(rascunho.atualizado_em)}`} />
+        ) : null}
+        <AcaoGrande href="/porcionados/producao/nova?nova=1" tom={rascunho ? "padrao" : "principal"} icone={<Plus />}
+          rotulo="Nova produção" descricao={rascunho ? "Começa do zero (o rascunho é substituído)" : "Registrar o beneficiamento finalizado"} />
+      </GrupoAcoes>
 
       <section className="grid gap-2">
         <h2 className="text-base font-semibold">Minhas produções</h2>

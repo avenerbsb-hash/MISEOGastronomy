@@ -14,7 +14,7 @@ export type ItemMenu = { href: string; rotulo: string; contador?: number; aviso?
 
 const ICONES: Record<string, typeof House> = {
   "/inicio": House, "/cmv": PieChart, "/vendas": TrendingUp, "/fichas": BookOpen, "/subprodutos": ChefHat,
-  "/insumos": Package, "/pendencias": ShoppingCart, "/estoque": Boxes, "/estoque/contagem": ClipboardList, "/porcionados/producao": Beef, "/porcionados/conferencia": ClipboardCheck, "/porcionados": Layers, "/porcionados/cortes": Ruler, "/porcionados/saidas": ArrowUpRight, "/porcionados/inventario": ListChecks, "/porcionados/vendas": Receipt,
+  "/insumos": Package, "/pendencias": ShoppingCart, "/estoque": Boxes, "/estoque/contagem": ClipboardList, "/porcionados/producao": Beef, "/porcionados/conferencia": ClipboardCheck, "/porcionados": Layers, "/porcionados/cortes": Ruler, "/porcionados/saidas": ArrowUpRight, "/porcionados/inventario": ListChecks, "/porcionados/vendas": Receipt, "/porcionados/inicio": House,
   "/alertas": Bell, "/casa": Store, "/casas": Building2, "/usuarios": Users,
 }
 const CHAVE = "miseo_menu_recolhido"

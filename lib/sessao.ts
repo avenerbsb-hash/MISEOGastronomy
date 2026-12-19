@@ -107,13 +107,7 @@ export async function exigirCustos(): Promise<Sessao & { casa: Casa }> {
 
 // Tela inicial de cada papel: contagem só conta; estoquista vê o pedido e conta
 export function inicioDoPapel(s: Sessao): string {
-  if (s.papel === "setor") {
-    if (s.funcoes.includes("nutricao")) return "/porcionados/conferencia"
-    if (s.funcoes.includes("acougue")) return "/porcionados/producao"
-    if (s.funcoes.includes("cozinha")) return "/porcionados"
-    if (s.funcoes.includes("inventario")) return "/porcionados/inventario"
-    return "/sem-acesso"
-  }
+  if (s.papel === "setor") return s.funcoes.length ? "/porcionados/inicio" : "/sem-acesso"
   if (s.papel === "contagem") return "/estoque/contagem"
   if (s.papel === "estoquista") return "/estoque"
   if (s.papel === "gerente") return "/cmv"

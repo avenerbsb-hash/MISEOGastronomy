@@ -4,9 +4,11 @@ import { ehGestor, exigirFuncao, temFuncao } from "@/lib/sessao"
 import { dataHora } from "@/lib/formato"
 import { cn } from "@/lib/utils"
 import { FormAcao, BotaoEnviar } from "@/components/form-acao"
-import { AreaTexto, Campo, Entrada, Selecao } from "@/components/campos"
-import { cancelarSaida, registrarSaida } from "../actions"
-import { cortesDaCasa, nomeCorte, qtd, type Controle } from "../comum"
+import { Plus } from "lucide-react"
+import { Entrada } from "@/components/campos"
+import { AcaoGrande, GrupoAcoes } from "@/components/acoes-grandes"
+import { cancelarSaida } from "../actions"
+import { nomeCorte, qtd, type Controle } from "../comum"
 
 export const metadata: Metadata = { title: "Saídas de porções" }
 
@@ -20,20 +22,18 @@ type Saida = { id: string; numero: number; registrado_em: string; corte: string;
   cancelada_em: string | null; cancelada_por: string | null; motivo_cancelamento: string | null }
 
 // Saídas que não passam pelo Gibar: cozinha e nutrição registram; nutrição e proprietário cancelam
-export default async function Saidas() {
+export default async function Saidas({ searchParams }: { searchParams: Promise<{ registrada?: string }> }) {
   const s = await exigirFuncao(["cozinha", "nutricao"], true)
+  const aviso = await searchParams
   const registra = temFuncao(s, "cozinha", "nutricao")
   const cancela = temFuncao(s, "nutricao") || ehGestor(s)
   const supabase = await createClient()
-  const [lista, cortes] = await Promise.all([
-    supabase.rpc("saidas_porcionados_lista", { p_estab: s.casa.id, p_dias: 30 }),
-    registra ? cortesDaCasa(s.casa.id) : Promise.resolve([]),
-  ])
+  const lista = await supabase.rpc("saidas_porcionados_lista", { p_estab: s.casa.id, p_dias: 30 })
   if (lista.error) return <p className="text-sm text-muted-foreground">As saídas ainda não estão ativas nesta base (migração 0038).</p>
   const saidas = (lista.data ?? []) as Saida[]
 
   return (
-    <div className="grid gap-5">
+    <div className="mx-auto grid w-full max-w-xl gap-5">
       <div>
         <h1 className="text-xl font-semibold">Saídas de porções</h1>
         <p className="text-sm text-muted-foreground">
@@ -41,33 +41,11 @@ export default async function Saidas() {
         </p>
       </div>
 
+      {aviso.registrada ? <p role="status" className="rounded-md bg-queda-fundo px-3 py-2 text-sm text-queda">Saída registrada.</p> : null}
       {registra ? (
-        <section className="grid gap-3 rounded-xl border p-4">
-          <h2 className="text-base font-semibold">Registrar saída</h2>
-          <FormAcao acao={registrarSaida} className="gap-3">
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_minmax(0,1fr)]">
-              <Campo rotulo="Corte">
-                <Selecao name="corte" required defaultValue="" className="h-11">
-                  <option value="" disabled>Escolha…</option>
-                  {cortes.map((c) => <option key={c.id} value={c.id}>{nomeCorte(c)}</option>)}
-                </Selecao>
-              </Campo>
-              <Campo rotulo="Quantidade">
-                <Entrada name="quantidade" required inputMode="decimal" placeholder="porções, un. ou kg" className="h-11" />
-              </Campo>
-              <Campo rotulo="Motivo">
-                <Selecao name="motivo" required defaultValue="perda" className="h-11">
-                  {Object.entries(MOTIVOS).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
-                </Selecao>
-              </Campo>
-            </div>
-            <p className="-mt-1 text-xs text-muted-foreground">Quantidade em porções ou unidades (números inteiros); nos cortes a peso, em kg.</p>
-            <Campo rotulo="O que houve e quem autorizou">
-              <AreaTexto name="observacao" required minLength={3} maxLength={500} className="min-h-16" />
-            </Campo>
-            <div><BotaoEnviar className="h-11 px-5" enviando="Registrando…">Registrar saída</BotaoEnviar></div>
-          </FormAcao>
-        </section>
+        <GrupoAcoes>
+          <AcaoGrande href="/porcionados/saidas/nova" tom="principal" icone={<Plus />} rotulo="Registrar saída" descricao="Validade, perda, equipe, cortesia" />
+        </GrupoAcoes>
       ) : null}
 
       <section className="grid gap-2">

@@ -7,6 +7,7 @@ import { ehGestor, exigirFuncao, obterSessao } from "@/lib/sessao"
 import { traduzirErro } from "@/lib/erros"
 import { decimal, opcional } from "@/lib/esquemas"
 import type { Estado } from "@/components/form-acao"
+import { apagarRascunho } from "../rascunho"
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 const LIMITE_FOTO = 5 * 1024 * 1024
@@ -97,6 +98,7 @@ export async function registrarProducao(_: Estado, dados: FormData): Promise<Est
   if (error) return { erro: traduzirErro(error) }
   const erroFoto = await enviarFotosDoForm(s.casa.id, data as string, dados)
   revalidatePath("/", "layout")
+  await apagarRascunho(s.casa.id, "producao")
   if (erroFoto) return { erro: `Produção registrada, mas a foto não foi: ${erroFoto}` }
   redirect("/porcionados/producao?registrada=1")
 }
@@ -142,6 +144,7 @@ export async function conferirProducao(producao: string, _: Estado, dados: FormD
     p_producao: producao, p_itens: itens, p_aparas_recebidas_g: aparas, p_parecer: opcional(dados.get("parecer")) ?? null,
   })
   if (error) return { erro: traduzirErro(error) }
+  await apagarRascunho(s.casa.id, "conferencia", producao)
   revalidatePath("/", "layout")
   redirect("/porcionados/conferencia?conferida=1")
 }
@@ -254,7 +257,7 @@ export async function registrarSaida(_: Estado, dados: FormData): Promise<Estado
   })
   if (error) return { erro: traduzirErro(error) }
   revalidatePath("/porcionados", "layout")
-  return { ok: "Saída registrada." }
+  redirect("/porcionados/saidas?registrada=1")
 }
 
 // Nutrição ou proprietário: cancela uma saída lançada por engano (fica registrada)
@@ -287,6 +290,7 @@ export async function registrarInventario(_: Estado, dados: FormData): Promise<E
     p_estab: s.casa.id, p_vendas_ate: vendasAte, p_itens: itens, p_observacao: opcional(dados.get("observacao")) ?? null,
   })
   if (error) return { erro: traduzirErro(error) }
+  await apagarRascunho(s.casa.id, "inventario")
   revalidatePath("/porcionados", "layout")
   redirect("/porcionados/inventario?enviado=1")
 }
