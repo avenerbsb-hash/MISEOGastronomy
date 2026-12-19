@@ -52,6 +52,7 @@ export function montarMenu(s: Sessao, n: Contadores): {
       ...(gestor ? [{ href: "/insumos", rotulo: "Insumos", icone: "insumos" }] : []),
     ] },
     { id: "suprimentos", rotulo: "Suprimentos", itens: [
+      { href: "/abastecimento", rotulo: "Abastecimento", icone: "compras" },
       ...(gestor ? [{ href: "/pendencias", rotulo: "Compras", icone: "compras", contador: n.compras, aviso: "compras para conferir" }] : []),
       ...(veEstoque ? [estoque, { href: "/recebimento", rotulo: "Recebimento de proteínas", icone: "recebimento" }] : []),
       ...(s.papel === "contagem" ? [{ href: "/estoque/contagem", rotulo: "Contagem", icone: "contagem" }] : []),
