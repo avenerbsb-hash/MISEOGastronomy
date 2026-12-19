@@ -130,6 +130,17 @@ export async function exigirCasa(): Promise<Sessao & { casa: Casa }> {
   return s as Sessao & { casa: Casa }
 }
 
+// Recebimento de proteínas (0041): estoque (nível 2), gerência e proprietário; sem R$
+export function podeReceber(s: Sessao): boolean {
+  return podeVerCustos(s) || s.papel === "estoquista"
+}
+export async function exigirRecebimento(): Promise<Sessao & { casa: Casa }> {
+  const s = await obterSessao()
+  if (!s.casa) redirect("/sem-acesso")
+  if (!podeReceber(s)) redirect(inicioDoPapel(s))
+  return s as Sessao & { casa: Casa }
+}
+
 export function temFuncao(s: Sessao, ...funcoes: Funcao[]): boolean {
   return funcoes.some((f) => s.funcoes.includes(f))
 }

@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server"
-import { numero } from "@/lib/formato"
+import { dataCurta, numero } from "@/lib/formato"
 import { cn } from "@/lib/utils"
 import { nomeCorte, peso, qtd, type Controle } from "./formatos"
 
@@ -8,6 +8,7 @@ type Peca = { numero: number; peso_g: number; limpeza_g: number; aparas_g: numbe
 export type Beneficiamento = {
   codigo_caixa: string | null; peso_retirada_g: number | null; descongelamento: string | null; descongelamento_horas: number | null
   plastico_g: number | null; liquido_g: number | null; pecas: Peca[]
+  caixa?: { peso_liquido_g: number; recebido_em: string; nota: string; validade_fabricante: string | null } | null  // recebimento (0041)
 }
 
 const DESCONGELAMENTO: Record<string, string> = {
@@ -61,6 +62,12 @@ export function RelatorioBeneficiamento({ b }: { b: Beneficiamento }) {
         {" "}· {b.pecas.length} peça(s) somando {peso(t.peso)}{carne && Math.abs(t.peso - carne) > 0.05 * carne
           ? <b className="text-amber-700 dark:text-amber-400"> ({pesoD(t.peso - carne)} da carne retirada)</b> : null}
       </p>
+      {b.caixa ? (
+        <p className="text-sm text-muted-foreground">
+          Recebida pelo estoque em {dataCurta(b.caixa.recebido_em.slice(0, 10))} (NF {b.caixa.nota}) com <b className="text-foreground">{peso(b.caixa.peso_liquido_g)}</b> sem papelão
+          {b.peso_retirada_g != null ? <> · na retirada pesou {peso(b.peso_retirada_g)} ({pesoD(Number(b.peso_retirada_g) - Number(b.caixa.peso_liquido_g))})</> : null}
+        </p>
+      ) : null}
       <ul className="grid gap-2">
         {b.pecas.map((p) => (
           <li key={p.numero} className="grid gap-1 rounded-xl border p-3 text-sm break-inside-avoid">

@@ -81,6 +81,15 @@ peso da peça e o que saiu dela (ou entre as peças e a carne retirada) só pass
 10% acima da peça são recusados. A nutrição confere a soma das peças, como antes, e vê o relatório de rendimento na
 conferência. A **Produção simples** (só quantidades) continua para o que não é beneficiado peça a peça.
 
+Recebimento de proteínas (migração 0041): em **Recebimento** (menu de suprimentos; estoquista, gerente, gestor e
+proprietário) o estoque confere a chegada em etapas: foto e número da nota, quantas caixas e, para cada caixa, produto,
+lote e validade com foto da etiqueta, peso na balança, peso do papelão, conservação, temperatura e decisão (aceita, com
+ressalva ou recusada). Produto vencido só pode ser recusado; temperatura acima de −12 °C (congelado) ou 7 °C
+(resfriado) não pode ser aceita sem ressalva. Cada caixa ganha um código (R<nº>-<caixa>) para escrever nela; o relatório
+imprime ou vira PDF. No beneficiamento, o açougue digita esse código e a proteína, o lote e o peso recebido vêm da caixa;
+caixa recusada ou já beneficiada é bloqueada. A nutrição vê os recebimentos; a cozinha não. As fotos vão do aparelho
+direto ao armazenamento (bucket `porcionados`).
+
 Testes locais: `testes/rodar.sh` (Postgres 16 descartável). Saída esperada: "TODOS OS TESTES PASSARAM", "CMV DE REFERÊNCIA OK", "CORREÇÕES 0005 OK", "CORREÇÕES 0006 OK", "SEED OK", "CATEGORIAS OK" e "RECEBIMENTO OK". O GitHub Actions roda os mesmos testes a cada envio.
 No Windows (com o PostgreSQL 16 instalado): `powershell -ExecutionPolicy Bypass -File testes\rodar.ps1` — termina com "TUDO OK" ou "TESTES FALHARAM".
 `ferramentas/` tem o leitor do PDF do xFácil e as regras de agrupamento usadas para gerar o seed.

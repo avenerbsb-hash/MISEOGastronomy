@@ -1,13 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Search } from "lucide-react"
 import { Assistente, CampoQuantidade, LinhaRevisao, Opcoes, type Etapa, type Valores } from "@/components/assistente"
 import { Campo, Entrada, AreaTexto, Selecao } from "@/components/campos"
 import { EntradaFotos } from "@/components/entrada-fotos"
 import { dataCurta, numero } from "@/lib/formato"
 import { cn } from "@/lib/utils"
-import { registrarBeneficiamento } from "../../actions"
+import { buscarCaixa, registrarBeneficiamento, type CaixaRecebida } from "../../actions"
 import { nomeCorte, peso, qtd, type Corte } from "../../formatos"
 
 export const MAX_PECAS = 30
@@ -79,6 +79,23 @@ export function FluxoBeneficiamento({ casa, cortes, insumos, hoje, rascunho }: {
   rascunho?: { dados: Valores; etapa: number } | null
 }) {
   const [busca, setBusca] = useState("")
+  // caixa recebida pelo estoque (0041): undefined = ainda não procurou; null = sem recebimento registrado
+  const [codigo, setCodigo] = useState(rascunho?.dados.codigo_caixa ?? "")
+  const [caixa, setCaixa] = useState<CaixaRecebida | null | undefined>(undefined)
+  const [procurando, setProcurando] = useState(false)
+  useEffect(() => {
+    const c = codigo.trim()
+    if (!c) { setCaixa(undefined); return }
+    let vivo = true
+    setProcurando(true)
+    const t = setTimeout(async () => {
+      const r = await buscarCaixa(c).catch(() => null)
+      if (vivo) { setCaixa(r); setProcurando(false) }
+    }, 400)
+    return () => { vivo = false; clearTimeout(t) }
+  }, [codigo])
+  const caixaBloqueada = caixa ? (caixa.decisao === "recusada" ? `A caixa ${caixa.codigo} foi recusada no recebimento e não pode ser beneficiada.`
+    : caixa.beneficiamento ? `A caixa ${caixa.codigo} já foi beneficiada (produção nº ${caixa.beneficiamento}).` : null) : null
   const nomeInsumo = new Map(insumos.map((i) => [i.id, i.nome]))
   const termo = busca.trim().toLocaleLowerCase("pt-BR")
 
@@ -184,15 +201,42 @@ export function FluxoBeneficiamento({ casa, cortes, insumos, hoje, rascunho }: {
     return [
       {
         id: "caixa", titulo: "Qual é o código da caixa?",
-        dica: "Está na etiqueta da caixa de proteína retirada do estoque.",
+        dica: "Está escrito na caixa pelo estoque, no recebimento (ex.: R12-3).",
+        valida: () => procurando ? "Aguarde: procurando a caixa." : caixaBloqueada,
         conteudo: (
-          <Entrada name="codigo_caixa" required maxLength={60} autoCapitalize="characters" autoComplete="off" defaultValue={v.codigo_caixa}
-            placeholder="ex.: CX-0425" className="h-16 text-center text-2xl font-semibold tracking-wide" />
+          <div className="grid gap-3">
+            <Entrada name="codigo_caixa" required maxLength={60} autoCapitalize="characters" autoComplete="off" defaultValue={v.codigo_caixa}
+              onChange={(e) => setCodigo(e.currentTarget.value)}
+              placeholder="ex.: R12-3" className="h-16 text-center text-2xl font-semibold uppercase tracking-wide" />
+            {procurando ? <p className="text-center text-sm text-muted-foreground">Procurando a caixa…</p>
+              : caixaBloqueada ? <p className="rounded-xl bg-alta-fundo px-3 py-2.5 text-sm font-medium text-alta">{caixaBloqueada}</p>
+              : caixa ? (
+                <div className="grid gap-0.5 rounded-xl border border-queda/40 bg-queda-fundo px-3 py-2.5 text-sm">
+                  <b className="text-queda">Caixa recebida em {dataCurta(caixa.recebido_em.slice(0, 10))} · NF {caixa.nota}</b>
+                  <span>{caixa.insumo}{caixa.lote_fabricante ? ` · lote ${caixa.lote_fabricante}` : ""} · <b>{peso(caixa.peso_liquido_g)}</b> sem papelão</span>
+                  {caixa.decisao === "ressalva" ? <span className="font-medium text-amber-700 dark:text-amber-400">Recebida com ressalva: confira a qualidade.</span> : null}
+                </div>
+              )
+              : caixa === null ? <p className="rounded-xl bg-muted/60 px-3 py-2.5 text-sm text-muted-foreground">Caixa sem recebimento registrado. Na próxima etapa você escolhe a proteína.</p>
+              : null}
+          </div>
         ),
       },
       {
         id: "proteina", titulo: "Confirme a proteína",
-        conteudo: (
+        conteudo: caixa && !caixaBloqueada ? (
+          <div className="grid gap-3">
+            <input type="hidden" name="insumo_id" value={caixa.insumo_id} />
+            <input type="hidden" name="lote_origem" value={caixa.lote_fabricante ?? ""} />
+            <ul className="divide-y rounded-xl border">
+              <LinhaRevisao rotulo="Proteína" valor={caixa.insumo} />
+              <LinhaRevisao rotulo="Lote do fabricante" valor={caixa.lote_fabricante ?? "—"} tom="neutro" />
+              {caixa.validade_fabricante ? <LinhaRevisao rotulo="Validade do fabricante" valor={dataCurta(caixa.validade_fabricante)} tom="neutro" /> : null}
+              <LinhaRevisao rotulo="Recebida sem papelão" valor={peso(caixa.peso_liquido_g)} tom="neutro" />
+            </ul>
+            <p className="text-sm text-muted-foreground">Vem do recebimento da caixa {caixa.codigo}. Se a proteína não for esta, volte e confira o código.</p>
+          </div>
+        ) : (
           <div className="grid gap-3">
             <Campo rotulo="Proteína">
               <Selecao name="insumo_id" required defaultValue={v.insumo_id ?? ""} className="h-14 text-base">

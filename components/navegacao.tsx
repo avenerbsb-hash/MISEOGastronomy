@@ -6,7 +6,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   ArrowUpRight, Beef, Bell, BookOpen, Boxes, Building2, ChefHat, ChevronDown, ChevronsLeft, ChevronsRight, ClipboardCheck,
-  ClipboardList, Drumstick, FileUp, House, LayoutGrid, ListChecks, LogOut, Menu as IconeMenu, Package, PieChart, Plus,
+  ClipboardList, Drumstick, FileUp, House, LayoutGrid, ListChecks, LogOut, Menu as IconeMenu, Package, PackageCheck, PieChart, Plus,
   ShoppingCart, Store, TrendingUp, Users, X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -18,7 +18,7 @@ const ICONES = {
   inicio: House, alertas: Bell, cmv: PieChart, vendas: TrendingUp, fichas: BookOpen, preparos: ChefHat, insumos: Package,
   compras: ShoppingCart, estoque: Boxes, contagem: ClipboardList, proteinas: Drumstick, tarefas: LayoutGrid, casa: Store,
   casas: Building2, usuarios: Users, beneficiamento: Beef, conferencia: ClipboardCheck, saida: ArrowUpRight,
-  inventario: ListChecks, notas: FileUp, novo: Plus,
+  inventario: ListChecks, notas: FileUp, novo: Plus, recebimento: PackageCheck,
 } as const
 export type NomeIcone = keyof typeof ICONES
 

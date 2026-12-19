@@ -346,3 +346,18 @@ export async function registrarInventario(_: Estado, dados: FormData): Promise<E
   revalidatePath("/porcionados", "layout")
   redirect("/porcionados/inventario?enviado=1")
 }
+
+// Açougue: acha a caixa recebida pelo código escrito nela (0041). null = sem recebimento registrado.
+export type CaixaRecebida = {
+  id: string; codigo: string; insumo_id: string; insumo: string; lote_fabricante: string | null; validade_fabricante: string | null
+  peso_liquido_g: number; recebido_em: string; nota: string; decisao: "aceita" | "ressalva" | "recusada"; beneficiamento: number | null
+}
+export async function buscarCaixa(codigo: string): Promise<CaixaRecebida | null> {
+  const s = await exigirFuncao(["acougue"])
+  const c = String(codigo ?? "").trim()
+  if (!c || c.length > 60) return null
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("caixa_recebida", { p_estab: s.casa.id, p_codigo: c })
+  if (error || !data) return null
+  return data as CaixaRecebida
+}
