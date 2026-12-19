@@ -6,6 +6,9 @@
 
 @theme inline {
   --color-painel: var(--painel);
+  --color-painel-2: var(--painel-2);
+  --color-painel-texto: var(--painel-texto);
+  --color-laranja: var(--laranja);
   --color-area: var(--area);
   --color-painel-alta: var(--painel-alta);
   --color-painel-queda: var(--painel-queda);
@@ -17,9 +20,9 @@
   --color-neutro: var(--neutro);
   --color-neutro-fundo: var(--neutro-fundo);
   --color-foreground: var(--foreground);
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
-  --font-heading: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -68,6 +71,9 @@
   --neutro-fundo: #EEF1F4;
   /* menu lateral e faixa do Início (azul-marinho); vermelho/verde mais claros para ler sobre o fundo escuro */
   --painel: #0B1B33;
+  --painel-2: #132640;      /* fundo secundário do menu */
+  --painel-texto: #B7C2D0;  /* texto secundário sobre o azul-marinho */
+  --laranja: #FF6B16;       /* laranja institucional: seleção e ação principal */
   /* fundo da área do Início (cards brancos por cima) */
   --area: #F4F6F9;
   --painel-alta: #FF6B78;
@@ -167,3 +173,12 @@ main :where(.grid) > * { min-width: 0; }
 @keyframes surgir { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .surgir { animation: surgir 0.35s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .surgir { animation: none; } }
+
+/* Barra inferior do celular: o conteúdo e as barras fixas da página sobem acima dela.
+   Telas em etapas (Assistente) entram em modo foco e escondem a barra. */
+.nav-raiz { --nav-inferior: 0px; }
+@media (width < 48rem) {
+  .nav-raiz { --nav-inferior: calc(4rem + env(safe-area-inset-bottom)); }
+  body[data-foco] .nav-raiz { --nav-inferior: 0px; }
+}
+body[data-foco] .nav-inferior { display: none; }

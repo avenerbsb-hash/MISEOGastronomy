@@ -55,7 +55,7 @@ export default async function Conferencia({ searchParams }: { searchParams: Prom
           <ul className="divide-y rounded-xl border">{devolvidas.map((p) => <Linha key={p.id} p={p} />)}</ul>
         </section>
       ) : null}
-      <section className="grid gap-2">
+      <section id="historico" className="grid scroll-mt-20 gap-2">
         <h2 className="text-base font-semibold">Conferidas</h2>
         {historico.length ? <ul className="divide-y rounded-xl border">{historico.map((p) => <Linha key={p.id} p={p} />)}</ul>
           : <p className="text-sm text-muted-foreground">Nenhuma conferência ainda.</p>}

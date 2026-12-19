@@ -127,7 +127,7 @@ export default async function Inicio() {
   ]
 
   return (
-    <div className="-mx-3 -my-4 min-h-[calc(100dvh-3.5rem)] bg-area px-3 py-4 sm:-mx-6 sm:px-6 print:m-0 print:bg-transparent">
+    <div className="-mx-3 -my-4 min-h-[calc(100dvh-3.5rem)] bg-area md:min-h-dvh px-3 py-4 sm:-mx-6 sm:px-6 print:m-0 print:bg-transparent">
     <div className="mx-auto grid max-w-[1600px] gap-5 [&>*]:min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>

@@ -19,7 +19,7 @@ export function SelecaoPdf({ acao, total, children }: { acao: string; total: num
       </div>
       {children}
       {marcados ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 py-3 shadow-lg backdrop-blur md:left-auto md:right-6 md:bottom-6 md:rounded-xl md:border">
+        <div className="fixed inset-x-0 bottom-[var(--nav-inferior,0px)] z-30 border-t bg-background/95 px-4 py-3 shadow-lg backdrop-blur md:left-auto md:right-6 md:bottom-6 md:rounded-xl md:border">
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm"><b className="tabular-nums">{marcados}</b> {marcados === 1 ? "preparo marcado" : "preparos marcados"}</span>
             <Button type="submit" className="h-11 px-4">Emitir PDF{marcados > 1 ? ` (${marcados})` : ""}</Button>

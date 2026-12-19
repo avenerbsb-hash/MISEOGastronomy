@@ -12,6 +12,17 @@ Pendências (validação e notas aguardando pesagem) e Subprodutos (rascunho com
 versões e lotes). Todo custo e CMV vem das funções do banco; a equipe de produção só vê `vw_ficha_producao`.
 Deploy: Vercel, com as mesmas duas variáveis de ambiente.
 
+### Navegação
+O menu é montado em `lib/menu.ts` (`montarMenu`), com as mesmas regras de acesso das telas: cada pessoa só vê o que
+pode abrir. As categorias são Início, Gestão, Engenharia de cardápio, Suprimentos, Operações e Administração.
+- **Computador:** menu lateral recolhível (260 px aberto, 72 px recolhido, com dicas). As categorias abrem e fecham,
+  e o estado fica guardado no navegador.
+- **Celular:** barra inferior com Início, Estoque, **+** (ações rápidas do perfil), Alertas e Menu (gaveta com
+  tudo). Respeita a área segura do iPhone e some durante os assistentes (modo foco, `body[data-foco]`).
+- **Proteínas** (`/proteinas`): central com os cards do módulo de porcionados, em duas seções: Operação e Gestão e
+  inteligência. As rotinas da função da pessoa vêm primeiro.
+- Barras fixas no rodapé das telas usam `bottom-[var(--nav-inferior,0px)]` para não ficar atrás da barra.
+
 ## Banco
 
 Ordem para aplicar no Supabase (SQL Editor ou `supabase db push`):

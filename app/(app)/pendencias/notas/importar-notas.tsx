@@ -434,7 +434,7 @@ export function ImportarNotas({ insumos: insumosIniciais, categorias, casa, tota
       }) : null}
 
       {paraImportar.length ? (
-        <div className="sticky bottom-0 grid gap-2 border-t bg-background/95 py-3 backdrop-blur sm:flex sm:items-center sm:justify-between">
+        <div className="sticky bottom-[var(--nav-inferior,0px)] grid gap-2 border-t bg-background/95 py-3 backdrop-blur sm:flex sm:items-center sm:justify-between">
           {totalCasas > 1 ? (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="size-4" checked={todasAsCasas} onChange={(e) => setTodasAsCasas(e.target.checked)} />

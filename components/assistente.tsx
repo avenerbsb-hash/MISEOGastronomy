@@ -106,6 +106,12 @@ export function Assistente({
 
   useEffect(() => { if (estado?.erro) setAviso(null) }, [estado])
 
+  // modo foco: no celular, a barra de navegação inferior some enquanto a tarefa está aberta
+  useEffect(() => {
+    document.body.dataset.foco = "1"
+    return () => { delete document.body.dataset.foco }
+  }, [])
+
   // ao trocar de etapa, o cursor vai para o primeiro campo de digitar (não em listas de escolha)
   const montado = useRef(false)
   useEffect(() => {

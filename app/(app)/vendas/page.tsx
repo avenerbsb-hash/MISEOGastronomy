@@ -137,7 +137,7 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
   const maxDia = Math.max(1, ...dias.map((d) => Number(d.vendas_sem_servico)))
 
   return (
-    <div className="-mx-3 -my-4 min-h-[calc(100dvh-3.5rem)] bg-area px-3 py-4 sm:-mx-6 sm:px-6">
+    <div className="-mx-3 -my-4 min-h-[calc(100dvh-3.5rem)] bg-area md:min-h-dvh px-3 py-4 sm:-mx-6 sm:px-6">
     <div className="mx-auto grid max-w-[1600px] gap-5 [&>*]:min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
