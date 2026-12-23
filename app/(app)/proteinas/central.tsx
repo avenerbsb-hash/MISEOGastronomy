@@ -1,6 +1,6 @@
 import Link from "next/link"
 import {
-  ArrowUpRight, Beef, Boxes, ChevronRight, ClipboardCheck, History, ListChecks, Receipt, Ruler, type LucideIcon,
+  ArrowUpRight, Beef, ChartPie, Scissors, Boxes, ChevronRight, ClipboardCheck, History, ListChecks, Receipt, Ruler, type LucideIcon,
 } from "lucide-react"
 import { ehGestor, podeVerCustos, temFuncao, type Funcao, type Sessao } from "@/lib/sessao"
 import { cn } from "@/lib/utils"
@@ -28,9 +28,11 @@ export function Central({ s, nAguardando, nDevolvidas }: { s: Sessao; nAguardand
       contador: nAguardando, aviso: "aguardando" }] : []),
     ...(temFuncao(s, "nutricao", "cozinha") || gerencia ? [{ href: "/porcionados", titulo: "Estoque de porções", descricao: "Saldo por corte, lotes e validade", icone: Boxes, de: ["cozinha"] as Funcao[] }] : []),
     ...(nutricao || gerencia ? [{ href: "/porcionados/saidas", titulo: "Movimentações", descricao: "Saídas por perda, validade e equipe", icone: ArrowUpRight, de: ["nutricao"] as Funcao[] }] : []),
+    ...(nutricao || gerencia ? [{ href: "/porcionados/aparas", titulo: "Aparas", descricao: "Hambúrguer, preparo, equipe ou descarte", icone: Scissors, de: ["nutricao"] as Funcao[] }] : []),
     ...(temFuncao(s, "inventario", "nutricao") || gerencia ? [{ href: "/porcionados/inventario", titulo: "Inventário", descricao: "Contagem cega das porções", icone: ListChecks, de: ["inventario"] as Funcao[] }] : []),
   ]
   const gestao: Cartao[] = [
+    ...(gerencia ? [{ href: "/porcionados/aproveitamento", titulo: "Aproveitamento", descricao: "Rendimento, perdas e desperdício em R$", icone: ChartPie }] : []),
     ...(nutricao || gerencia ? [{ href: "/porcionados/vendas", titulo: "Auditoria de vendas", descricao: "Vendas do Gibar que baixam as porções", icone: Receipt }] : []),
     ...(nutricao || gerencia ? [{ href: "/porcionados/conferencia#historico", titulo: "Histórico", descricao: "Produções conferidas e recebidas", icone: History }]
       : acougue ? [{ href: "/porcionados/producao", titulo: "Histórico", descricao: "Minhas produções e o que a nutrição recebeu", icone: History }] : []),

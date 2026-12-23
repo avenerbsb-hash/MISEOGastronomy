@@ -101,6 +101,7 @@ export default async function EstoquePorcoes() {
         <section className="grid gap-2">
           <h2 className="text-base font-semibold">Aparas sem destinação</h2>
           <p className="text-xs text-muted-foreground">Ficam separadas e não têm baixa pelas vendas. Aparas com destino (ex.: hambúrguer) são cortes a peso e aparecem na tabela acima.</p>
+          <Link href="/porcionados/aparas" className="w-fit text-sm font-semibold hover:underline">Definir o destino das aparas</Link>
           {!listaAparas.length ? <p className="text-sm text-muted-foreground">Nenhuma apara pendente.</p> : (
             <ul className="divide-y rounded-xl border text-sm">
               {listaAparas.map((a) => (

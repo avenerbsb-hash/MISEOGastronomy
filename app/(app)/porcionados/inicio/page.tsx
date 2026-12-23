@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { ArrowUpRight, Beef, ClipboardCheck, Layers, ListChecks, Play, Plus, RotateCcw } from "lucide-react"
+import { ArrowUpRight, Beef, ClipboardCheck, Layers, ListChecks, Play, Plus, RotateCcw, Scissors } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { exigirFuncao, temFuncao } from "@/lib/sessao"
 import { AcaoGrande, GrupoAcoes } from "@/components/acoes-grandes"
@@ -66,6 +66,7 @@ export default async function InicioSetor() {
             <AcaoGrande href="/porcionados" icone={<Layers />} rotulo="Estoque de porções" />
             <AcaoGrande href="/porcionados/inventario" icone={<ListChecks />} rotulo="Inventários" descricao="Contado × esperado" />
             <AcaoGrande href="/porcionados/saidas/nova" icone={<ArrowUpRight />} rotulo="Registrar perda ou descarte" descricao="Validade, perda, equipe, cortesia" />
+            <AcaoGrande href="/porcionados/aparas" icone={<Scissors />} rotulo="Destino das aparas" descricao="Hambúrguer, preparo, equipe ou descarte" />
             <AcaoGrande href="/porcionados/saidas" icone={<ArrowUpRight />} rotulo="Saídas registradas" />
           </GrupoAcoes>
         </>

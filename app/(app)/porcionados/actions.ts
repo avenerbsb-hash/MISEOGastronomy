@@ -324,6 +324,19 @@ export async function cancelarSaida(saida: string, _: Estado, dados: FormData): 
   return { ok: "Saída cancelada." }
 }
 
+// Destino das aparas recebidas (0050): uma vez só; as do hambúrguer entram no estoque
+export async function destinarAparas(aparas: string, _: Estado, dados: FormData): Promise<Estado> {
+  const destino = String(dados.get("destino") ?? "")
+  const observacao = opcional(dados.get("observacao")) ?? null
+  if (!destino) return { erro: "Escolha o destino das aparas." }
+  if (destino === "descarte" && (!observacao || observacao.length < 3)) return { erro: "Diga por que as aparas foram descartadas." }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("destinar_aparas_porcionados", { p_aparas: aparas, p_destino: destino, p_observacao: observacao })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  return { ok: "Destino salvo." }
+}
+
 // Inventário cego: todos os cortes, qtd_<corte> (kg nos cortes a peso)
 export async function registrarInventario(_: Estado, dados: FormData): Promise<Estado> {
   const s = await exigirFuncao(["inventario"])
