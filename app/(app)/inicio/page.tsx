@@ -4,11 +4,10 @@ import { AlertTriangle, BookOpen, Info, PackageX, PieChart, ShoppingCart, type L
 import { createClient } from "@/lib/supabase/server"
 import { exigirCustos } from "@/lib/sessao"
 import { alertasDaCasa, DIAS_ALERTA, historicoCusto, indicadoresDaCasa, variacoesDasReceitas } from "@/lib/dados"
-import { custoPorUnidade, dataCurta, dataHora, hojeSP, nomeMes, percentual, reais, type Dimensao } from "@/lib/formato"
+import { custoPorUnidade, dataCurta, dataHora, hojeSP, nomeMes, percentual, reais, type Dimensao, numero } from "@/lib/formato"
 import { SeloIndicador, pctPreciso } from "@/components/indicador-preco"
 import { Sparkline, tomDe, type Tom } from "@/components/sparkline"
 import type { LinhaCmv } from "@/components/painel-cmv"
-import type { Conferencia } from "@/components/conferencias"
 import { cn } from "@/lib/utils"
 import { SeloNivel, type AlertaNivel } from "@/components/alertas-niveis"
 import { insumosEmFichas } from "../insumos/dados"
@@ -45,7 +44,7 @@ export default async function Inicio() {
   const [painel, casa, abertas, alertas, indicadores, usados, serie, oport, variacoes, niveisR] = await Promise.all([
     supabase.rpc("painel_cmv_casa", { p_estab: s.casa.id }),
     supabase.rpc("cmv_da_casa", { p_estab: s.casa.id }),
-    supabase.rpc("conferencias_da_casa", { p_estab: s.casa.id, p_abertas: true, p_limite: 200 }),
+    supabase.from("conferencias_preco").select("id", { count: "exact", head: true }).eq("estabelecimento_id", s.casa.id).eq("status", "aberta"),
     alertasDaCasa(s.casa.id),
     indicadoresDaCasa(s.casa.id),
     insumosEmFichas(s.casa.id),
@@ -64,7 +63,7 @@ export default async function Inicio() {
   const meta = Number(linhas[0]?.meta_pct ?? 30)
   const acima = linhas.filter((l) => l.situacao === "acima_da_meta").sort((a, b) => Number(b.cmv_atual_pct) - Number(a.cmv_atual_pct))
   const semCusto = linhas.filter((l) => l.situacao === "sem_custo").length
-  const conferencias = abertas.error ? null : ((abertas.data ?? []) as Conferencia[])
+  const conferencias = abertas.error ? null : abertas.count ?? 0
   const fichasAlta = alertas.fichas.filter((f) => f.tipo === "final")
   const niveis = niveisR.error ? null : ((niveisR.data ?? []) as AlertaNivel[])
   const nivelDa = new Map((niveis ?? []).map((n) => [n.receita_id, n.nivel]))
@@ -118,7 +117,7 @@ export default async function Inicio() {
     { rotulo: "CMV médio", valor: percentual(media), delta: delta(hoje?.var_cmv_pp, " p.p."), tom: tomDe(hoje?.var_cmv_pp), href: "/cmv" },
     { rotulo: "Acima da meta", valor: String(acima.length), delta: delta(hoje?.var_acima), tom: tomDe(hoje?.var_acima), href: "/cmv?situacao=acima_da_meta" },
     ...(niveis ? [{ rotulo: "Fichas críticas", valor: String(qtdNivel(3)), tom: (qtdNivel(3) ? "alta" : "neutro") as Tom, href: "/alertas?nivel=3#niveis" }] : []),
-    { rotulo: "Compras p/ conferir", valor: conferencias ? String(conferencias.length) : "—", delta: delta(hoje?.var_conferencias), tom: tomDe(hoje?.var_conferencias), href: "/pendencias" },
+    { rotulo: "Compras p/ conferir", valor: conferencias != null ? numero(conferencias) : "—", delta: delta(hoje?.var_conferencias), tom: tomDe(hoje?.var_conferencias), href: "/pendencias" },
     { rotulo: `Ingredientes em alta forte (≥ ${ALTA_CRITICA}% no mês)`, valor: String(criticas), tom: criticas ? "alta" : "neutro", href: "/insumos?variacao=subiu&ordem=alta" },
     { rotulo: `Em queda forte (≥ ${-QUEDA_RELEVANTE}% no mês)`, valor: String(relevantes), tom: relevantes ? "queda" : "neutro", href: "/insumos?variacao=caiu&ordem=queda" },
     { rotulo: "Oportunidades de economia", valor: oportunidades ? String(economias.length) : "—", tom: economias.length ? "queda" : "neutro", href: "#oportunidades" },
@@ -150,8 +149,8 @@ export default async function Inicio() {
           detalhe={semCusto ? `${semCusto} ${semCusto === 1 ? "item" : "itens"} sem custo` : `de ${linhas.length} no cardápio`}
           delta={delta(hoje?.var_acima)} tom={tomDe(hoje?.var_acima)} serie={col("itens_acima")}
           ajuda="Itens do cardápio com CMV acima da meta da casa. Comparação: 4 semanas atrás." />
-        <Card href="/pendencias" icone={ShoppingCart} titulo="Compras para conferir" valor={conferencias ? String(conferencias.length) : "—"}
-          risco={conferencias?.length ? "alta" : "neutro"} detalhe="alta acima do limite da casa"
+        <Card href="/pendencias" icone={ShoppingCart} titulo="Compras para conferir" valor={conferencias != null ? numero(conferencias) : "—"}
+          risco={conferencias ? "alta" : "neutro"} detalhe="alta acima do limite da casa"
           delta={delta(hoje?.var_conferencias)} tom={tomDe(hoje?.var_conferencias)} serie={col("conferencias_abertas")}
           ajuda="Compras com alta acima do limite da casa esperando conferência. Enquanto isso, o custo anterior continua valendo." />
         <Card href={niveis ? "/alertas#niveis" : `/alertas?dias=${DIAS_ALERTA}#fichas`} icone={BookOpen} titulo="Fichas em alerta"

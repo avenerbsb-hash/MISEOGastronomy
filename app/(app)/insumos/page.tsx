@@ -9,18 +9,24 @@ import { COR_TODOS, CORES_STATUS } from "@/components/status-preco"
 import { Entrada, Selecao } from "@/components/campos"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { Paginacao, paginaValida } from "@/components/paginacao"
 import { AvisoAlertas } from "@/components/aviso-alertas"
 import { emAlerta } from "@/lib/dados"
 import { BASES, carregarInsumos, FILTROS, ORDENS, type Base, type Ordem, type ParamsInsumos } from "./dados"
 
 export const metadata: Metadata = { title: "Insumos" }
 
+const POR_PAGINA = 100
 const COLUNAS = "sm:grid-cols-[minmax(0,1fr)_9rem_8.5rem_8.5rem_5.5rem]"
 
 export default async function PaginaInsumos({ searchParams }: { searchParams: Promise<ParamsInsumos> }) {
   const s = await exigirCustos()
+  const params = await searchParams
   const { q, categoria, filtro, ordem, base, uso, cats, nomes, variacoes, indicadores, mes, insumos, contagem, erro } =
-    await carregarInsumos(s.casa.id, await searchParams)
+    await carregarInsumos(s.casa.id, params)
+  const pagina = paginaValida(params.pagina, insumos.length, POR_PAGINA)
+  const daPagina = insumos.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA)
+  const paramPagina = (n: number) => (n > 1 ? String(n) : "")
 
   const link = (destino: string, mudar: Partial<ParamsInsumos> = {}) => {
     const p = new URLSearchParams()
@@ -133,7 +139,7 @@ export default async function PaginaInsumos({ searchParams }: { searchParams: Pr
             </div>
           ) : null}
           <ul className="divide-y">
-            {insumos.map((i) => {
+            {daPagina.map((i) => {
               const v = variacoes.get(i.id)
               const ind = indicadores?.get(i.id)
               if (!indicadores) {
@@ -154,7 +160,7 @@ export default async function PaginaInsumos({ searchParams }: { searchParams: Pr
               const custo = ind?.ultimo_preco ?? ind?.custo_oficial ?? null
               return (
                 <li key={i.id}>
-                  <Link href={link(`/insumos/${i.id}`, {})}
+                  <Link href={link(`/insumos/${i.id}`, { pagina: paramPagina(pagina) })}
                     className={cn("grid gap-1.5 px-4 py-3 hover:bg-muted/50 sm:items-center sm:gap-3", COLUNAS)}>
                     {/* celular: nome e preço na mesma linha */}
                     <div className="flex min-w-0 items-baseline justify-between gap-3 sm:block">
@@ -185,6 +191,7 @@ export default async function PaginaInsumos({ searchParams }: { searchParams: Pr
           </ul>
         </div>
       )}
+      <Paginacao pagina={pagina} total={insumos.length} porPagina={POR_PAGINA} href={(n) => link("/insumos", { pagina: paramPagina(n) })} />
     </div>
   )
 }

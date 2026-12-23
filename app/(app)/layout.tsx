@@ -2,6 +2,7 @@ import { ehGestor, obterSessao, podeVerCustos, temFuncao } from "@/lib/sessao"
 import { createClient } from "@/lib/supabase/server"
 import { descricaoUsuario, montarMenu } from "@/lib/menu"
 import { EstruturaApp } from "@/components/estrutura-app"
+import { DestravarTela } from "@/components/destravar-tela"
 import { aceitarTermos, sair } from "./actions"
 import { AceiteTermos } from "@/components/aceite-termos"
 import { VERSAO_TERMOS } from "@/lib/empresa"
@@ -45,6 +46,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   return (
     <EstruturaApp menu={menu} casas={s.casa ? { casas: s.casas, atual: s.casa.id } : null} casa={s.casa}
       usuario={{ nome: s.nome || s.email, email: s.email, papel: descricaoUsuario(s) }} sair={sair}>
+      <DestravarTela />
       {s.casa ? (
         children
       ) : (

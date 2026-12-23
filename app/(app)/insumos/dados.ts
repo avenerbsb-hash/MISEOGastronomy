@@ -35,7 +35,7 @@ export const ORDENS = {
 } as const
 export type Ordem = keyof typeof ORDENS
 
-export type ParamsInsumos = { q?: string; categoria?: string; variacao?: string; ordem?: string; mes?: string; base?: string; uso?: string }
+export type ParamsInsumos = { q?: string; categoria?: string; variacao?: string; ordem?: string; mes?: string; base?: string; uso?: string; pagina?: string }
 export type LinhaInsumo = Pick<Insumo, "id" | "codigo" | "nome" | "dimensao" | "categoria_id" | "ativo">
 
 // Insumos usados em versões aprovadas (fichas e preparos)

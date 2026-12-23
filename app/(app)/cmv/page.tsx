@@ -5,8 +5,8 @@ import { PainelCmv, FILTROS_CMV, NOTAS_MEDIA, type BlocoItem, type CustoMedia, t
 import { EstruturaCustos, type Estrutura } from "@/components/estrutura-custos"
 import { FormAcao, BotaoEnviar } from "@/components/form-acao"
 import { Entrada } from "@/components/campos"
-import { alternarItemCardapio, definirMetaCmv, moverItemSecao, restaurarEstrutura, salvarEstrutura } from "./actions"
-import { Selecao } from "@/components/campos"
+import { AlternarItem, MoverItem, SecoesDoCardapio } from "@/components/acoes-item-cmv"
+import { definirMetaCmv, restaurarEstrutura, salvarEstrutura } from "./actions"
 
 export const metadata: Metadata = { title: "CMV" }
 
@@ -54,29 +54,10 @@ export default async function Cmv({ searchParams }: { searchParams: Promise<{ si
   // seções existentes (na ordem do cardápio) e a seção atual de cada item
   const secaoDoItem = new Map<string, string | null>()
   for (const i of (secoes.data ?? []) as unknown as { id: string; secao: string | null }[]) secaoDoItem.set(i.id, i.secao)
-  const listaSecoes = [...new Map([...blocos.entries()].filter(([id]) => secaoDoItem.get(id)).map(([id, b]) => [b.bloco, b.ordem])).entries()]
+  const listaSecoes = [...new Map([...blocos.entries()].filter(([id]) => secaoDoItem.get(id)).map(([, b]) => [b.bloco, b.ordem])).entries()]
     .sort((a, b) => a[1] - b[1]).map(([nome]) => nome)
-  const moverItem = (itemId: string) => (
-    <details className="mt-1 text-right text-xs">
-      <summary className="cursor-pointer text-muted-foreground hover:underline">Mover de seção</summary>
-      <FormAcao acao={moverItemSecao.bind(null, itemId)} limparAoSalvar={false} className="mt-1 justify-items-end gap-1.5">
-        <Selecao name="secao" defaultValue={secaoDoItem.get(itemId) ?? ""} aria-label="Seção" className="h-8 w-56 text-xs">
-          <option value="">Escolha a seção…</option>
-          {listaSecoes.map((n) => <option key={n} value={n}>{n}</option>)}
-        </Selecao>
-        <Entrada name="nova" maxLength={80} placeholder="ou nome de seção nova" aria-label="Seção nova" className="h-8 w-56 text-xs" />
-        <BotaoEnviar variant="outline" className="h-8 px-3 text-xs" enviando="Movendo…">Mover</BotaoEnviar>
-      </FormAcao>
-    </details>
-  )
-  const botaoItem = (itemId: string, ativar: boolean) => (
-    <FormAcao acao={alternarItemCardapio.bind(null, itemId, ativar)} className="gap-1">
-      <BotaoEnviar variant={ativar ? "outline" : "ghost"} enviando={ativar ? "Ativando…" : "Desativando…"}
-        className={ativar ? "h-8 px-3 text-sm" : "h-8 px-2 text-xs text-muted-foreground"}>
-        {ativar ? "Ativar" : "Desativar"}
-      </BotaoEnviar>
-    </FormAcao>
-  )
+  const moverItem = (itemId: string) => <MoverItem itemId={itemId} secao={secaoDoItem.get(itemId) ?? ""} />
+  const botaoItem = (itemId: string, ativar: boolean) => <AlternarItem itemId={itemId} ativar={ativar} />
 
   const formMeta = s.admin ? (
     <details className="mt-1 text-sm print:hidden">
@@ -91,7 +72,7 @@ export default async function Cmv({ searchParams }: { searchParams: Promise<{ si
     </details>
   ) : null
 
-  return <PainelCmv linhas={linhas} filtro={filtro} media={media} meta={Number(meta)} metaDefinida={metaDefinida} casa={s.casa.nome} logo={s.casa.logo} formMeta={formMeta}
+  return <SecoesDoCardapio secoes={listaSecoes}><PainelCmv linhas={linhas} filtro={filtro} media={media} meta={Number(meta)} metaDefinida={metaDefinida} casa={s.casa.nome} logo={s.casa.logo} formMeta={formMeta}
     desativados={desativados} botaoItem={botaoItem} blocos={blocos} agrupado={ver !== "lista"} moverItem={moverItem}
-    bloco={bloco.slice(0, 120)} resultados={resultados} medias={medias} estrutura={est ? <EstruturaCustos e={est} salvar={salvarEstrutura} restaurar={restaurarEstrutura} /> : null} />
+    bloco={bloco.slice(0, 120)} resultados={resultados} medias={medias} estrutura={est ? <EstruturaCustos e={est} salvar={salvarEstrutura} restaurar={restaurarEstrutura} /> : null} /></SecoesDoCardapio>
 }

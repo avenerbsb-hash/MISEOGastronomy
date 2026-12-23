@@ -5,9 +5,10 @@ import { exigirGerencia } from "@/lib/sessao"
 import { CASA_DEMO } from "@/lib/importacao"
 import { dataCurta, dataHora, hojeSP, numero, percentual, reais } from "@/lib/formato"
 import { FormAcao, BotaoEnviar } from "@/components/form-acao"
-import { Entrada, Selecao } from "@/components/campos"
+import { Entrada } from "@/components/campos"
 import { cn } from "@/lib/utils"
-import { importarVendas, vincularProduto } from "./actions"
+import { TabelaVendas, type ProdutoVendido } from "@/components/tabela-vendas"
+import { importarVendas } from "./actions"
 
 export const metadata: Metadata = { title: "Vendas" }
 
@@ -16,12 +17,6 @@ type Resumo = {
   primeiro_dia: string | null; ultimo_dia: string | null; vendas_com_custo: number; custo_real: number
   cmv_real_pct: number | null; cmv_teorico_mix_pct: number | null; cmv_teorico_cardapio_pct: number | null; meta_pct: number | null
   cobertura_pct: number | null; vendas_sem_ligacao: number; vendas_ignoradas: number; vendas_sem_custo: number; produtos_sem_ligacao: number
-}
-type Produto = {
-  chave: string; codigo: string | null; produto: string; tipo: string | null; quantidade: number; vendas: number
-  vendas_sem_servico: number; preco_medio: number | null; item_id: string | null; item_nome: string | null; automatico: boolean
-  custo_total: number | null; custo_porcao_atual: number | null; preco_publicado: number | null
-  cmv_real_pct: number | null; cmv_teorico_pct: number | null; situacao: "ok" | "sem_ligacao" | "sem_custo" | "ignorado" | "rodizio"
 }
 type ModeloRodizio = {
   chave: string; produto: string; inclui_sem_alcool: boolean; inclui_alcool: boolean; pessoas: number; vendas_sem_servico: number
@@ -44,9 +39,6 @@ const SITUACOES = [
   { valor: "ok", rotulo: "Com CMV" },
   { valor: "rodizio", rotulo: "Consumo do rodízio" },
 ] as const
-const ROTULO_SITUACAO: Record<Produto["situacao"], string> = {
-  ok: "com CMV", sem_ligacao: "sem ligação", sem_custo: "ficha sem custo", ignorado: "sem ficha", rodizio: "no rodízio",
-}
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 const somaDias = (s: string, n: number) => iso(new Date(Date.parse(s) + n * 86400000))
@@ -112,7 +104,7 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
   if (resumoR.error || produtosR.error) return <p className="text-sm text-destructive">Não foi possível carregar as vendas.</p>
   const r = ((resumoR.data ?? []) as Resumo[])[0]
   const a = ((anteriorR.data ?? []) as Resumo[])[0]
-  const produtos = (produtosR.data ?? []) as Produto[]
+  const produtos = (produtosR.data ?? []) as ProdutoVendido[]
   const dias = (diasR.data ?? []) as Dia[]
   const itens = (itensR.data ?? []) as { item_id: string; nome: string }[]
   const meta = r?.meta_pct != null ? Number(r.meta_pct) : null
@@ -333,55 +325,7 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2">Produto vendido</th>
-                    <th className="px-3 py-2 text-right">Qtd.</th>
-                    <th className="px-3 py-2 text-right">Vendas</th>
-                    <th className="hidden px-3 py-2 text-right md:table-cell">Preço médio</th>
-                    <th className="hidden px-3 py-2 text-right md:table-cell">Custo</th>
-                    <th className="px-3 py-2 text-right">CMV real</th>
-                    <th className="hidden px-3 py-2 text-right lg:table-cell">CMV teórico</th>
-                    <th className="px-3 py-2">Ficha no MISEO</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {lista.map((p) => (
-                    <tr key={p.chave} className="align-top hover:bg-muted/30">
-                      <td className="px-3 py-2">
-                        <span className="font-medium">{p.produto}</span>
-                        <span className="block text-xs text-muted-foreground">{[p.codigo ? `cód. ${p.codigo}` : null, p.tipo].filter(Boolean).join(" · ")}</span>
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">{numero(p.quantidade)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{reais(p.vendas_sem_servico)}</td>
-                      <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{reais(p.preco_medio)}</td>
-                      <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{reais(p.custo_total)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {p.cmv_real_pct == null ? <span className="text-muted-foreground">{ROTULO_SITUACAO[p.situacao]}</span>
-                          : <span className={cn("rounded px-1.5 py-0.5", meta != null && Number(p.cmv_real_pct) > meta ? "bg-alta-fundo text-alta" : "bg-queda-fundo text-queda")}>{percentual(p.cmv_real_pct)}</span>}
-                      </td>
-                      <td className="hidden px-3 py-2 text-right tabular-nums text-muted-foreground lg:table-cell">{percentual(p.cmv_teorico_pct)}</td>
-                      <td className="min-w-56 px-3 py-2">
-                        {p.item_nome ? (
-                          <span className="block">{p.item_nome}{p.automatico ? <span className="ml-1 text-xs text-muted-foreground">(pelo nome)</span> : null}</span>
-                        ) : p.situacao === "ignorado" ? <span className="block text-muted-foreground">sem ficha</span> : null}
-                        <details className="text-xs" open={p.situacao === "sem_ligacao" && ver === "sem_ligacao"}>
-                          <summary className="cursor-pointer text-muted-foreground hover:underline">{p.item_id || p.situacao === "ignorado" ? "Trocar" : "Ligar à ficha"}</summary>
-                          <FormAcao acao={vincularProduto.bind(null, p.chave)} limparAoSalvar={false} className="mt-1 gap-1.5">
-                            <Selecao name="item" defaultValue={p.item_id ?? (p.situacao === "ignorado" ? "ignorar" : "")} aria-label={`Ficha de ${p.produto}`} className="h-8 text-xs">
-                              <option value="">— sem ligação —</option>
-                              <option value="ignorar">Não tem ficha (ex.: evento, taxa)</option>
-                              {itens.map((i) => <option key={i.item_id} value={i.item_id}>{i.nome}</option>)}
-                            </Selecao>
-                            <BotaoEnviar variant="outline" className="h-8 w-fit px-3 text-xs">Salvar</BotaoEnviar>
-                          </FormAcao>
-                        </details>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <TabelaVendas lista={lista} itens={itens} meta={meta} abertos={ver === "sem_ligacao"} />
               {lista.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nenhum produto nesta situação.</p> : null}
             </div>
           </section>
