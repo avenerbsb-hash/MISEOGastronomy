@@ -62,7 +62,7 @@ export function montarMenu(s: Sessao, n: Contadores): {
     ] },
     { id: "admin", rotulo: "Administração", itens: [
       ...(gestor ? [{ href: "/casa", rotulo: "Dados da casa", icone: "casa" }] : []),
-      ...(s.admin ? [{ href: "/casas", rotulo: "Casas", icone: "casas" }, { href: "/usuarios", rotulo: "Usuários", icone: "usuarios" }] : []),
+      ...(s.admin ? [{ href: "/casas", rotulo: "Casas", icone: "casas" }, { href: "/usuarios", rotulo: "Usuários", icone: "usuarios" }, { href: "/pesquisa-clima", rotulo: "Pesquisa de clima", icone: "pesquisa" }] : []),
     ] },
   ] as GrupoMenu[]).filter((g) => g.itens.length)
 
