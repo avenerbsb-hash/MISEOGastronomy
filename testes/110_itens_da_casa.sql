@@ -57,6 +57,7 @@ grant all on _visto to authenticated;
 create temporary table _tem as
 select exists (select 1 from acessos_estabelecimento where user_id = '00000000-0000-0000-0000-0000000000a3'
                 and estabelecimento_id = '00000000-0000-0000-0000-0000000000e2') as tem;
+grant execute on all functions in schema pg_temp to public;  -- desde a 0048 função nova nasce fechada
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a3';
 insert into _visto select count(*) from receitas where codigo = 'T110-FT';

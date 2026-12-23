@@ -152,6 +152,7 @@ select pg_temp.ok('recusa não gera lote', not exists (
 \echo '== Quem vê o quê'
 grant usage on schema public to authenticated;
 -- consultas como usuário comum (RLS valendo); as conferências vêm depois, de volta como superusuário
+grant execute on all functions in schema pg_temp to public;  -- desde a 0048 função nova nasce fechada
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
 select (select count(*) from producoes_porcionados) as ac_prod,

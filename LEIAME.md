@@ -108,3 +108,9 @@ nutrição, que também cancela; a gerência consulta.
 Testes locais: `testes/rodar.sh` (Postgres 16 descartável). Saída esperada: "TODOS OS TESTES PASSARAM", "CMV DE REFERÊNCIA OK", "CORREÇÕES 0005 OK", "CORREÇÕES 0006 OK", "SEED OK", "CATEGORIAS OK" e "RECEBIMENTO OK". O GitHub Actions roda os mesmos testes a cada envio.
 No Windows (com o PostgreSQL 16 instalado): `powershell -ExecutionPolicy Bypass -File testes\rodar.ps1` — termina com "TUDO OK" ou "TESTES FALHARAM".
 `ferramentas/` tem o leitor do PDF do xFácil e as regras de agrupamento usadas para gerar o seed.
+
+### Funções do banco só com login (migração 0048)
+Função nova no banco nasce fechada para quem não entrou no sistema. Toda migração que cria função usada pelo app precisa do
+seu `grant execute on function ... to authenticated`. Só as funções que conferem senha ou código podem ser abertas para
+`anon`, e entram na lista da migração 0048 e do teste `testes/121_funcoes_so_com_login.sql`. Num teste que usa `set role`,
+libere antes as funções auxiliares: `grant execute on all functions in schema pg_temp to public`.

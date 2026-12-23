@@ -91,6 +91,7 @@ end $$;
 
 -- produção (a3) não vê vendas nem importa
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a3';
+grant execute on all functions in schema pg_temp to public;  -- desde a 0048 função nova nasce fechada
 set role authenticated;
 select pg_temp.ok('produção não lê vendas', (select count(*) = 0 from vendas_produtos));
 do $$ begin

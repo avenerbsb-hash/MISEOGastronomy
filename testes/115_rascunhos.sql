@@ -30,6 +30,7 @@ end $$;
 
 -- ninguém mais vê o rascunho (nem a nutrição)
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
+grant execute on all functions in schema pg_temp to public;  -- desde a 0048 função nova nasce fechada
 set role authenticated;
 select count(*) as outros from rascunhos \gset
 reset role;

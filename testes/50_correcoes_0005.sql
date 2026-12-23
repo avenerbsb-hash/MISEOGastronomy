@@ -10,6 +10,7 @@ end $$;
 
 -- ---------------------------------------------------------------------
 \echo '== 1. Lote de produção com unidade incompatível'
+grant execute on all functions in schema pg_temp to public;  -- desde a 0048 função nova nasce fechada
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a3';   -- produção do Alma
 do $$ begin

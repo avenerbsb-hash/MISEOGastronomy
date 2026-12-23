@@ -37,6 +37,7 @@ insert into insumos (id, codigo, nome, dimensao) values
 insert into historico_precos (insumo_id, estabelecimento_id, data_compra, quantidade, unidade, valor_total, status)
 values ('00000000-0000-0000-0000-0000000000c9', '00000000-0000-0000-0000-0000000000e1', '2026-09-01', 1, 'kg', 10, 'validado');
 
+grant execute on all functions in schema pg_temp to public;  -- desde a 0048 função nova nasce fechada
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a2';   -- gestor do Alma
 do $$ begin

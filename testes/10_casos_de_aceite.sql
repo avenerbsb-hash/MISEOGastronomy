@@ -176,6 +176,7 @@ select pg_temp.ok('limpo hoje com rendimento 6,5 kg = R$ 92,31/kg',
   round(custo_receita('00000000-0000-0000-0000-0000000000d1','00000000-0000-0000-0000-0000000000e1') * 1000, 2) = 92.31);
 
 -- Usuário de PRODUÇÃO do Alma
+grant execute on all functions in schema pg_temp to public;  -- desde a 0048 função nova nasce fechada
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a3';
 select pg_temp.ok('produção não lê histórico de preços', (select count(*) = 0 from historico_precos));

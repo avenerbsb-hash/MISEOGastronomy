@@ -101,6 +101,7 @@ end $$;
 
 \echo '== Quem vê'
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b3';
+grant execute on all functions in schema pg_temp to public;  -- desde a 0048 função nova nasce fechada
 set role authenticated;
 select count(*) as cx_cozinha from caixas_recebidas \gset
 reset role;

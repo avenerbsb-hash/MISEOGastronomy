@@ -228,6 +228,7 @@ end $$;
 
 \echo '== Quem vê o quê'
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b3';
+grant execute on all functions in schema pg_temp to public;  -- desde a 0048 função nova nasce fechada
 set role authenticated;
 select (select count(*) from saidas_porcoes) as co_saidas, (select count(*) from vinculos_venda_pratos) as co_vinc,
        (select count(*) from inventarios_porcoes) as co_inv \gset

@@ -18,6 +18,7 @@ create temporary table _resultado (teste text, valor boolean);
 grant all on _resultado to powerbi_leitura;
 grant select on _painel to powerbi_leitura;
 
+grant execute on all functions in schema pg_temp to public;  -- desde a 0048 função nova nasce fechada
 set role powerbi_leitura;
 insert into _resultado
 select 'lê todas as tabelas do bi',
