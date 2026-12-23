@@ -19,6 +19,8 @@ function paginaErro(titulo: string, detalhe: string) {
 export async function middleware(request: NextRequest) {
   // rotas agendadas (Vercel Cron): sem sessão; a própria rota confere a CRON_SECRET
   if (request.nextUrl.pathname.startsWith("/api/cron/")) return NextResponse.next({ request })
+  // pesquisa de clima: aberta sem login; o banco confere o código do link da casa
+  if (/^\/(pesquisa-jf\.html|api\/pesquisa-jf)$/.test(request.nextUrl.pathname)) return NextResponse.next({ request })
   const faltando = [
     !URL_SUPABASE && "NEXT_PUBLIC_SUPABASE_URL",
     !CHAVE_SUPABASE && "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",

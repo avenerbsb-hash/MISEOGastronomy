@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Pesquisa de clima · Grupo JF+</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f9;color:#0b1b33;font:16px/1.5 Inter,system-ui,sans-serif}header{background:#0b1b33;color:white}header div,main{max-width:690px;margin:auto;padding:0 20px}header div,footer,.line{display:flex;justify-content:space-between;align-items:center;gap:12px}header div{height:68px;font-size:14px}strong{font-size:23px;letter-spacing:-1px}strong i{color:#ff6b16}main{margin:32px auto}article{background:white;border-radius:22px;border:1px solid #dce3ea;padding:clamp(20px,5vw,38px);box-shadow:0 10px 35px #0b1b3309}h1{font-size:clamp(26px,5vw,36px);line-height:1.14;letter-spacing:-1px;margin:12px 0;outline:none}p,small,.line{color:#526276}small,.line{font-size:14px}.tag{color:#a73f00;letter-spacing:1.6px;font-weight:750;font-size:12px}progress{appearance:none;width:100%;height:6px;border:none;display:block;margin:10px 0 24px;border-radius:6px;background:#e1e7ee}progress::-webkit-progress-bar{background:#e1e7ee;border-radius:6px}progress::-webkit-progress-value{background:#ff6b16;border-radius:6px}progress::-moz-progress-bar{background:#ff6b16}button,textarea{font:inherit;color:inherit}button{cursor:pointer;min-height:46px;background:white;border:1px solid #ccd6e0;border-radius:12px;padding:10px 16px;font-weight:600}button:hover{border-color:#0b1b33}button:focus-visible,textarea:focus-visible{outline:3px solid #357ac8;outline-offset:2px}.go{background:#ff6b16;border:none;padding:13px 22px}.go:hover{background:#ff823b}button:disabled{opacity:.6;cursor:wait}footer{margin-top:28px}fieldset{padding:20px 0;border:0;border-top:1px solid #e3e8ef;margin:0;min-width:0}legend{float:left;width:100%;padding:0;font-weight:650;margin-bottom:12px}fieldset>div{clear:both}.scale{display:grid;grid-template-columns:repeat(11,1fr);gap:4px}.scale button{padding:0;min-width:0}.opts{display:grid;gap:8px}.opts button{text-align:left;font-weight:500}button[aria-pressed=true]{background:#0b1b33;color:white;border-color:#0b1b33}.skip{font-size:14px;border:0;color:#526276;padding:6px 10px;min-height:40px;margin-top:6px}.line{margin-top:6px}textarea{width:100%;resize:vertical;padding:12px;border-radius:10px;border:1px solid #acbbca;min-height:105px}.note{background:#edf3f8;border-radius:14px;padding:16px;font-size:14px}.preview{color:#874000;background:#fff2df;padding:10px 14px;border-radius:10px;font-size:14px;margin-bottom:16px}details{border-top:1px solid #e1e7ef;padding:14px 0}summary{cursor:pointer;font-weight:650}dd{margin:4px 0 16px;color:#526276;overflow-wrap:anywhere;white-space:pre-wrap}#error{color:#a32c0b}.hero{width:100%;display:block;margin:0 0 24px;border-radius:16px}main>small{display:block;text-align:center;margin:16px}button.link{border:0;background:transparent;font-size:14px;color:#526276}dialog{max-width:min(420px,90vw);border:0;border-radius:16px;padding:24px}dialog::backdrop{background:#0b1b3370}
+@media(max-width:540px){main{padding:0 12px;margin:16px auto}.scale{grid-template-columns:repeat(6,1fr);gap:6px}header div{height:56px;font-size:13px}.go{padding:12px 16px}footer{gap:6px}footer button{padding:10px 12px}article{padding:18px}.line{font-size:13px}}
+input{font:inherit;width:100%;min-height:48px;border:1px solid #acbbca;border-radius:12px;padding:10px;color:inherit}</style></head><body>
+<header><div><strong>miseo<i>.</i></strong><span id="casa">Grupo JF+</span></div></header>
+<main><div id="mode"></div><article id="page"></article><small id="bottom"></small></main>
+<dialog id="confirm"><b>Apagar suas respostas?</b><p>Você voltará ao início da pesquisa.</p><form method="dialog"><button>Cancelar</button> <button class="go" value="clear">Apagar</button></form></dialog>
+<script>
+const steps=[
+['Seu dia a dia','Pense nas últimas quatro semanas ou no período desde que você entrou no Grupo JF+.',[
+['satisfacao','Como você avalia sua experiência de trabalhar no Grupo JF+?'],
+['setor','Qual é sua área de atuação? (opcional)',['Atendimento, salão e recepção','Bar','Cozinha e produção','Limpeza e apoio','Estoque, compras e logística','Administrativo, financeiro e RH','Gestão','Outra área ou mais de uma','Prefiro não informar']],
+['manter','O que funciona bem e deveria continuar?','texto'],
+['desgaste','O que mais dificulta seu trabalho hoje, se houver algo?','texto']]],
+['Carga de trabalho','Considere toda a jornada, inclusive as tarefas de apoio.',[
+['ritmo','Como você avalia o tempo disponível para executar as tarefas com qualidade?'],
+['pico','Como você avalia a quantidade de pessoas trabalhando nos horários de pico?'],
+['divisao','Como você avalia a divisão das tarefas na sua equipe?'],
+['reforco','Em que momento um reforço faria mais diferença?',['Início do expediente','Horários de maior demanda','Fim do expediente','Finais de semana e feriados','Não vejo necessidade','Não sei avaliar']]]],
+['Comunicação','Pense nas informações que você precisa para fazer seu trabalho.',[
+['turnos','Como você avalia a passagem de informações entre turnos ou pessoas que dão continuidade às suas tarefas?'],
+['setores','Como você avalia a comunicação entre o seu setor e as outras áreas?'],
+['treinamento','Como você avalia o treinamento recebido para realizar suas atividades?'],
+['comunicacao','Que informação ou treinamento faria diferença na rotina?','texto']]],
+['Liderança','Considere como as decisões são tomadas e comunicadas.',[
+['chefia','Como você avalia o apoio da sua liderança direta?'],
+['alinhamento','Como você avalia a coerência das orientações dadas pelas lideranças?'],
+['escuta','Como você avalia sua liberdade para apontar problemas ou discordar?'],
+['retorno','Como você avalia o retorno que recebe sobre problemas comunicados?'],
+['gestao','O que a gestão poderia fazer diferente?','texto']]],
+['Remuneração','Considere o conjunto dos seus ganhos e das suas responsabilidades.',[
+['renda','Como você avalia sua remuneração em relação ao trabalho que realiza?'],
+['comissao','Como você avalia a clareza do cálculo da sua comissão?'],
+['salario_data','Como você avalia a previsibilidade da data de pagamento do salário?'],
+['comissao_data','Como você avalia a previsibilidade da data de pagamento da comissão?'],
+['faixa','Que remuneração mensal total bruta você considera justa para sua função, incluindo comissões?',['Abaixo de R$ 3.000','R$ 3.000 a R$ 3.499','R$ 3.500 a R$ 3.999','R$ 4.000 a R$ 4.499','R$ 4.500 a R$ 4.999','R$ 5.000 ou mais','Não sei avaliar']]]],
+['Escala e estrutura','Avalie as condições que você encontra para trabalhar.',[
+['escala','Como você avalia a antecedência com que recebe sua escala e alterações?'],
+['descanso','Como você avalia o tempo de descanso entre jornadas?'],
+['material','Como você avalia a disponibilidade de uniformes, equipamentos e utensílios?'],
+['recursos','Que mudança na escala ou na estrutura ajudaria você?','texto']]],
+['Seu futuro no Grupo JF+','Responda apenas ao que se sentir à vontade para compartilhar.',[
+['reconhecimento','Como você avalia o reconhecimento pelo seu trabalho?'],
+['crescer','Como você avalia as oportunidades de crescimento?'],
+['ficar','Você se imagina trabalhando no Grupo JF+ daqui a seis meses?',['Sim','Provavelmente sim','Ainda não sei','Provavelmente não','Não']],
+['saida','Nos últimos três meses, você pensou em sair do Grupo JF+?',['Não','Uma vez','Algumas vezes','Com frequência','Já decidi sair']],
+['motivo','O que mais pesa na sua decisão de ficar ou sair?','texto']]],
+['Prioridades','Para terminar, escolha onde a gestão deveria concentrar os próximos esforços.',[
+['prioridades','Quais temas merecem mais atenção? Escolha até três.',['Remuneração e comissão','Datas de pagamento','Reforço da equipe','Distribuição de tarefas','Escala e descanso','Liderança','Comunicação interna','Integração entre áreas','Equipamentos e uniformes','Treinamento e crescimento','Reconhecimento','Outro tema'],'multi'],
+['livre','Se você pudesse mudar uma coisa no Grupo JF+ amanhã, o que mudaria? Há algo mais que gostaria de dizer?','texto']]]]
+const page=document.querySelector('#page'),bottom=document.querySelector('#bottom'),dialog=document.querySelector('dialog'),N=steps.length;
+const params=new URLSearchParams(location.search),codigo=params.get('c')||'';
+const preview=location.protocol==='file:'||params.has('previa');
+let answers={},pos=0,edit=false,busy=false,id;
+if(preview)document.querySelector('#mode').innerHTML='<div class="preview"><b>Prévia</b> · Nenhuma resposta será enviada ou salva.</div>';
+function el(parent,tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;parent.append(e);return e}
+function btn(p,t,fn,c){let b=el(p,'button',t,c);b.type='button';b.onclick=()=>{if(!busy)fn()};return b}
+function go(n){pos=n;render();page.querySelector('h1').focus({preventScroll:true});window.scrollTo(0,0)}
+function reset(){answers={};edit=false;id=undefined;go(0)}
+dialog.onclose=()=>{if(dialog.returnValue==='clear')reset()};
+function temResposta(){return Object.keys(answers).some(k=>k!=='setor')}
+function heading(s,t){el(page,'div',s,'tag');el(page,'h1',t).tabIndex=-1}
+function question([key,label,kind,multi]){
+ const f=el(page,'fieldset');el(f,'legend',label);
+ if(kind==='texto'){const d=el(f,'div'),t=el(d,'textarea');t.setAttribute('aria-label',label);t.maxLength=600;t.placeholder='Opcional · Evite nomes e detalhes pessoais';t.value=answers[key]||'';const count=el(d,'small');t.oninput=()=>{if(t.value.trim())answers[key]=t.value;else delete answers[key];count.textContent=t.value.length+' / 600'};t.oninput();return}
+ const d=el(f,'div',undefined,kind?'opts':'scale'),buttons=[];
+ function sync(){buttons.forEach(([v,b])=>{let active=multi?(answers[key]||[]).includes(v):answers[key]===v;b.setAttribute('aria-pressed',String(active));b.disabled=!!multi&&!active&&(answers[key]||[]).length>=3})}
+ for(const v of kind||Array.from({length:11},(_,i)=>i)){
+ let b=btn(d,v,()=>{if(multi){let a=answers[key]||[];a=a.includes(v)?a.filter(x=>x!==v):a.concat(v);if(a.length)answers[key]=a;else delete answers[key]}else if(answers[key]===v)delete answers[key];else answers[key]=v;sync()});buttons.push([v,b])}
+ if(!kind){const l=el(f,'div',undefined,'line');el(l,'span','0 · Muito ruim');el(l,'span','10 · Excelente');const v='Não se aplica';buttons.push([v,btn(f,v,()=>{if(answers[key]===v)delete answers[key];else answers[key]=v;sync()},'skip')])}
+ sync()
+}
+function render(){
+ page.replaceChildren();bottom.replaceChildren();
+ if(pos===0){
+ page.innerHTML='<svg class="hero" viewBox="0 0 550 145" aria-hidden="true"><rect width="550" height="145" fill="#0b1b33"/><circle cx="430" cy="80" r="109" fill="#ff6b16"/><path d="M-8 126Q70 -6 157 92T325 67T557 64M-8 144Q70 12 157 110T325 85T557 82" stroke="#ffefe0" stroke-width="3" fill="none"/><g fill="#ff6b16"><circle cx="76" cy="41" r="19"/><circle cx="204" cy="65" r="17"/></g><circle fill="#fff5e6" cx="373" cy="39" r="20"/><path d="M490 78v42m-21-21h42" stroke="white" stroke-width="9"/></svg>';
+ heading('PESQUISA DE CLIMA  /  GRUPO JF+','Como é trabalhar no Grupo JF+?');
+ el(page,'p','Conte o que funciona bem e o que você gostaria que mudasse. A gestão vai usar as respostas para definir prioridades de melhoria.');
+ el(page,'p','8 etapas · Cerca de 6 a 9 minutos');
+ el(page,'p','Participar é voluntário. Você pode pular qualquer pergunta e revisar tudo antes de concluir. Não pedimos login, nome nem turno. Suas respostas ficam ligadas à sua casa. A área de atuação é opcional e pode identificar pessoas em equipes pequenas. Evite citar pessoas ou situações que identifiquem alguém.','note');
+ el(page,'small','Junto com as respostas não guardamos nome, conta, data nem aparelho. Como em qualquer site, os servidores mantêm registros técnicos de acesso. Ao sair ou recarregar antes de concluir, suas respostas serão perdidas.');
+ btn(el(page,'footer'), 'Começar pesquisa →',()=>go(1),'go');return}
+ if(pos===N+2){heading('PESQUISA DE CLIMA',preview?'Prévia concluída':'Obrigado pela participação!');el(page,'p',preview?'Os dados do teste foram descartados.':'O Miseo confirmou o recebimento das suas respostas. Você pode fechar esta página.');btn(page,preview?'Testar de novo':'Outra pessoa vai responder neste aparelho',reset);return}
+ const review=pos===N+1,l=el(page,'div',undefined,'line');el(l,'b',review?'Revisão final':'Etapa '+pos+' de '+N);el(l,'span',review?'Antes de concluir':'Respostas opcionais');
+ const bar=el(page,'progress');bar.max=N+1;bar.value=pos;bar.setAttribute('aria-label','Progresso');
+ if(!review){let [title,desc,qs]=steps[pos-1];heading('GRUPO JF+  /  CLIMA',title);el(page,'p',desc);qs.forEach(question)}
+ else{heading('GRUPO JF+  /  CLIMA','Revise suas respostas');el(page,'p',temResposta()?'Abra uma etapa para conferir ou alterar o que você respondeu.':'Falta uma resposta sobre o trabalho. Escolha uma etapa para responder a uma pergunta além da área de atuação.');
+ steps.forEach(([t,_,qs],i)=>{let det=el(page,'details');el(det,'summary',t+' · '+qs.filter(([k])=>k in answers).length+'/'+qs.length);let dl=el(det,'dl');for(let [k,q] of qs){el(dl,'dt',q);el(dl,'dd',Array.isArray(answers[k])?answers[k].join(', '):answers[k]??'Sem resposta')}btn(det,'Editar etapa',()=>{edit=true;go(i+1)})})}
+ const error=el(page,'div');error.id='error';error.setAttribute('role','alert');const foot=el(page,'footer');
+ btn(foot,'Voltar',()=>{edit=false;go(pos-1)});
+ if(review){if(temResposta())btn(foot,preview?'Concluir prévia':'Enviar respostas',submit,'go')}
+ else btn(foot,edit?'Salvar e revisar':pos===N?'Revisar →':'Continuar →',()=>{let next=edit?N+1:pos+1;edit=false;go(next)},'go');
+ btn(bottom,'Apagar e sair da pesquisa',()=>{dialog.returnValue='';dialog.showModal()},'link')
+}
+const AVISO={fechada:'A pesquisa desta casa está fechada.',limite:'A pesquisa recebeu muitas respostas hoje. Tente enviar amanhã.'};
+function aviso(t,d,tentar){page.replaceChildren();bottom.replaceChildren();heading('PESQUISA DE CLIMA  /  GRUPO JF+',t);el(page,'p',d);if(tentar)btn(page,'Tentar de novo',iniciar,'go')}
+async function iniciar(){
+ if(preview)return render();
+ if(!codigo)return aviso('Use o link da sua casa','Este endereço está incompleto. Abra a pesquisa pelo link ou QR Code que a sua casa recebeu.');
+ aviso('Abrindo a pesquisa…','Só um instante.');
+ try{let r=await fetch('/api/pesquisa-jf?c='+encodeURIComponent(codigo),{signal:AbortSignal.timeout(15000)}),d=await r.json();
+ if(r.status===410)return aviso('Pesquisa fechada','O link não está recebendo respostas. Confira com a gestão se é o link certo.');
+ if(!r.ok||!d.casa)throw Error();
+ document.querySelector('#casa').textContent=d.casa;render()}
+ catch{aviso('Não foi possível abrir','Verifique sua conexão e tente de novo.',true)}
+}
+async function submit(){
+ if(busy)return;busy=true;let b=page.querySelector('.go');b.disabled=true;b.textContent='Enviando…';
+ try{if(!preview){id??=crypto.randomUUID();let r=await fetch('/api/pesquisa-jf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({codigo,id,answers}),redirect:'error',signal:AbortSignal.timeout(15000)});let d=await r.json().catch(()=>({}));if(!r.ok||d.ok!==true)throw Error(AVISO[d.motivo]||'')}
+ answers={};go(N+2)}
+ catch(e){document.querySelector('#error').textContent=(Object.values(AVISO).includes(e.message)?e.message:'Envio sem confirmação. Verifique sua conexão.')+' Suas respostas continuam nesta tela. Tente novamente.';b.disabled=false;b.textContent='Tentar novamente'}
+ finally{busy=false}
+}
+iniciar()
+</script></body></html>

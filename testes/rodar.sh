@@ -44,6 +44,7 @@ $P -d aceite -f testes/115_rascunhos.sql 2>&1 | filtro
 $P -d aceite -f testes/116_beneficiamento.sql 2>&1 | filtro
 $P -d aceite -f testes/117_recebimento_proteinas.sql 2>&1 | filtro
 $P -d aceite -f testes/118_compras_contagem.sql 2>&1 | filtro
+$P -d aceite -f testes/119_pesquisa_clima_jf.sql 2>&1 | filtro
 $P -d seed -f supabase/seed/01_insumos_giuli.sql 2>&1 | filtro
 $P -d seed -f testes/20_seed_giuli.sql 2>&1 | filtro
 $P -d seed -f supabase/seed/03_categorias.sql >/dev/null
