@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { ArrowUpRight, Beef, ClipboardCheck, CookingPot, Layers, ListChecks, Play, Plus, RotateCcw, Scissors } from "lucide-react"
+import { ArrowUpRight, Beef, ClipboardCheck, CookingPot, Layers, ListChecks, Play, Plus, RotateCcw, Scissors, Truck } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { exigirFuncao, temFuncao } from "@/lib/sessao"
 import { AcaoGrande, GrupoAcoes } from "@/components/acoes-grandes"
@@ -14,7 +14,7 @@ export default async function InicioSetor() {
   const nutricao = temFuncao(s, "nutricao")
   const cozinha = temFuncao(s, "cozinha")
   const inventario = temFuncao(s, "inventario")
-  const [aguardando, devolvidas, rascunhos] = await Promise.all([
+  const [aguardando, devolvidas, rascunhos, receber] = await Promise.all([
     nutricao
       ? supabase.from("producoes_porcionados").select("id", { count: "exact", head: true })
           .eq("estabelecimento_id", s.casa.id).eq("status", "aguardando").neq("produzido_por", s.userId)
@@ -24,11 +24,15 @@ export default async function InicioSetor() {
           .eq("estabelecimento_id", s.casa.id).eq("status", "reconferencia").eq("produzido_por", s.userId)
       : null,
     supabase.from("rascunhos").select("tipo, chave").eq("estabelecimento_id", s.casa.id),
+    nutricao
+      ? supabase.from("transferencias_porcoes").select("id", { count: "exact", head: true }).eq("destino_id", s.casa.id).eq("status", "enviada")
+      : null,
   ])
   const meus = (rascunhos.data ?? []) as { tipo: string; chave: string }[]
   const tem = (tipo: string) => meus.some((r) => r.tipo === tipo)
   const conferenciasAbertas = meus.filter((r) => r.tipo === "conferencia")
   const nAguardando = aguardando?.count ?? 0
+  const nReceber = receber?.count ?? 0
   const nDevolvidas = devolvidas?.count ?? 0
   const varias = [acougue, nutricao, cozinha, inventario].filter(Boolean).length > 1
   const Titulo = ({ children }: { children: React.ReactNode }) => varias ? <h2 className="mt-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{children}</h2> : null
@@ -67,6 +71,7 @@ export default async function InicioSetor() {
             <AcaoGrande href="/porcionados/inventario" icone={<ListChecks />} rotulo="Inventários" descricao="Contado × esperado" />
             <AcaoGrande href="/porcionados/saidas/nova" icone={<ArrowUpRight />} rotulo="Registrar perda ou descarte" descricao="Validade, perda, equipe, cortesia" />
             <AcaoGrande href="/porcionados/preparos" icone={<CookingPot />} rotulo="Massas e recheios" descricao="Coxinha, croqueta, pastel, feijoada" />
+            <AcaoGrande href="/porcionados/transferencias" icone={<Truck />} rotulo="Transferências" descricao={nReceber ? "Porções de outra casa esperando você" : "Enviar e receber de outra casa"} contador={nReceber} />
             <AcaoGrande href="/porcionados/aparas" icone={<Scissors />} rotulo="Destino das aparas" descricao="Hambúrguer, preparo, equipe ou descarte" />
             <AcaoGrande href="/porcionados/saidas" icone={<ArrowUpRight />} rotulo="Saídas registradas" />
           </GrupoAcoes>

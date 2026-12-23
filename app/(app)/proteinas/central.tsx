@@ -1,6 +1,6 @@
 import Link from "next/link"
 import {
-  ArrowUpRight, Beef, ChartPie, CookingPot, Scissors, Boxes, ChevronRight, ClipboardCheck, History, ListChecks, Receipt, Ruler, type LucideIcon,
+  ArrowUpRight, Beef, ChartPie, CookingPot, Scissors, Boxes, ChevronRight, ClipboardCheck, History, ListChecks, Receipt, Ruler, Truck, type LucideIcon,
 } from "lucide-react"
 import { ehGestor, podeVerCustos, temFuncao, type Funcao, type Sessao } from "@/lib/sessao"
 import { cn } from "@/lib/utils"
@@ -17,7 +17,7 @@ type Cartao = {
 
 // Central de Proteínas: tudo do açougue à cozinha num só lugar. Cada pessoa vê só o que a sua função abre
 // (as mesmas regras das telas), e as rotinas da própria função vêm primeiro.
-export function Central({ s, nAguardando, nDevolvidas }: { s: Sessao; nAguardando: number; nDevolvidas: number }) {
+export function Central({ s, nAguardando, nDevolvidas, nReceber }: { s: Sessao; nAguardando: number; nDevolvidas: number; nReceber: number }) {
   const gerencia = podeVerCustos(s)
   const acougue = temFuncao(s, "acougue")
   const nutricao = temFuncao(s, "nutricao")
@@ -29,6 +29,8 @@ export function Central({ s, nAguardando, nDevolvidas }: { s: Sessao; nAguardand
     ...(temFuncao(s, "nutricao", "cozinha") || gerencia ? [{ href: "/porcionados", titulo: "Estoque de porções", descricao: "Saldo por corte, lotes e validade", icone: Boxes, de: ["cozinha"] as Funcao[] }] : []),
     ...(nutricao || gerencia ? [{ href: "/porcionados/saidas", titulo: "Movimentações", descricao: "Saídas por perda, validade e equipe", icone: ArrowUpRight, de: ["nutricao"] as Funcao[] }] : []),
     ...(nutricao || gerencia ? [{ href: "/porcionados/preparos", titulo: "Massas e recheios", descricao: "A carne baixa pelo lote produzido", icone: CookingPot, de: ["nutricao"] as Funcao[] }] : []),
+    ...(nutricao || gerencia ? [{ href: "/porcionados/transferencias", titulo: "Transferências", descricao: "Enviar e receber de outra casa", icone: Truck, de: ["nutricao"] as Funcao[],
+      contador: nReceber, aviso: "para receber" }] : []),
     ...(nutricao || gerencia ? [{ href: "/porcionados/aparas", titulo: "Aparas", descricao: "Hambúrguer, preparo, equipe ou descarte", icone: Scissors, de: ["nutricao"] as Funcao[] }] : []),
     ...(temFuncao(s, "inventario", "nutricao") || gerencia ? [{ href: "/porcionados/inventario", titulo: "Inventário", descricao: "Contagem cega das porções", icone: ListChecks, de: ["inventario"] as Funcao[] }] : []),
   ]

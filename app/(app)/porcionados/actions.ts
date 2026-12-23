@@ -8,6 +8,7 @@ import { traduzirErro } from "@/lib/erros"
 import { decimal, opcional } from "@/lib/esquemas"
 import type { Estado } from "@/components/form-acao"
 import { apagarRascunho } from "../rascunho"
+import type { Transferencia } from "./formatos"
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 const LIMITE_FOTO = 5 * 1024 * 1024
@@ -400,6 +401,60 @@ export async function cancelarLotePreparo(lote: string, _: Estado, dados: FormDa
   if (error) return { erro: traduzirErro(error) }
   revalidatePath("/porcionados", "layout")
   return { ok: "Lote cancelado. A carne voltou ao estoque." }
+}
+
+// Nutrição: envia porções para outra casa (0052). sel_<corte> marcado e qtd_<corte>
+export async function enviarTransferencia(_: Estado, dados: FormData): Promise<Estado> {
+  const s = await exigirFuncao(["nutricao"])
+  const destino = String(dados.get("destino") ?? "")
+  if (!new RegExp(`^${UUID}$`).test(destino)) return { erro: "Escolha a casa de destino." }
+  const ids = [...dados.keys()].map((k) => new RegExp(`^sel_(${UUID})$`).exec(k)?.[1]).filter((x): x is string => !!x)
+  if (!ids.length) return { erro: "Marque pelo menos um corte." }
+  const tipo = await controles(ids)
+  const itens = ids.map((id) => ({ corte_id: id, quantidade: lerQtd(dados.get(`qtd_${id}`), tipo.get(id)) }))
+  if (itens.some((i) => !i.quantidade || Number.isNaN(i.quantidade))) {
+    return { erro: "Informe a quantidade de cada corte: kg nos cortes a peso (ex.: 1,5), número inteiro nos demais." }
+  }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("enviar_transferencia_porcoes", {
+    p_origem: s.casa.id, p_destino: destino, p_itens: itens, p_observacao: opcional(dados.get("observacao")) ?? null,
+  })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  redirect("/porcionados/transferencias?enviada=1")
+}
+
+// Nutrição da casa de destino: o que chegou, qtd_<item>, e o corte daqui quando não há um de mesmo nome (corte_<item>)
+export async function receberTransferencia(transferencia: string, _: Estado, dados: FormData): Promise<Estado> {
+  const s = await exigirFuncao(["nutricao"])
+  const supabase = await createClient()
+  const lista = await supabase.rpc("transferencias_porcoes_lista", { p_estab: s.casa.id, p_dias: 30 })
+  if (lista.error) return { erro: traduzirErro(lista.error) }
+  const t = ((lista.data ?? []) as Transferencia[]).find((x) => x.id === transferencia)
+  if (!t || t.status !== "enviada") return { erro: "Esta transferência já foi encerrada." }
+  const itens = t.itens.map((i) => ({
+    item_id: i.id, recebida: lerQtd(dados.get(`qtd_${i.id}`), i.controle), corte_id: opcional(dados.get(`corte_${i.id}`)) ?? null,
+  }))
+  if (itens.some((i) => i.recebida === null || Number.isNaN(i.recebida))) {
+    return { erro: "Informe quanto chegou de cada item (0 se não veio): kg nos cortes a peso, número inteiro nos demais." }
+  }
+  const { error } = await supabase.rpc("receber_transferencia_porcoes", {
+    p_transferencia: transferencia, p_itens: itens, p_observacao: opcional(dados.get("observacao")) ?? null,
+  })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  redirect("/porcionados/transferencias?recebida=1")
+}
+
+// Recusa (destino) ou cancelamento (origem) antes do recebimento: volta ao estoque de quem enviou
+export async function devolverTransferencia(transferencia: string, acao: "recusar" | "cancelar", _: Estado, dados: FormData): Promise<Estado> {
+  const motivo = opcional(dados.get("motivo"))
+  if (!motivo || motivo.length < 3) return { erro: "Informe o motivo." }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("devolver_transferencia_porcoes", { p_transferencia: transferencia, p_acao: acao, p_motivo: motivo })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  return { ok: acao === "recusar" ? "Recusada. Voltou para a casa que enviou." : "Envio cancelado. Voltou ao estoque." }
 }
 
 // Inventário cego: todos os cortes, qtd_<corte> (kg nos cortes a peso)

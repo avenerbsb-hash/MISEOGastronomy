@@ -48,3 +48,11 @@ export function qtdCampo(q: number | null | undefined, controle: Controle): stri
 // Receita de massa ou recheio (0051): cortes por receita, com o saldo atual de cada um
 export type Preparo = { id: string; nome: string; rendimento_g: number | null; ativo: boolean
   itens: { corte_id: string; nome: string; controle: Controle; gramatura_g: number | null; quantidade: number; saldo: number }[] }
+
+// Transferência entre casas (0052): uma linha por corte e validade
+export type StatusTransferencia = "enviada" | "recebida" | "recebida_com_divergencia" | "recusada" | "cancelada"
+export type Transferencia = { id: string; numero: number; sentido: "enviada" | "recebida"; outra_casa: string; status: StatusTransferencia
+  observacao: string | null; enviado_em: string; enviado_por: string | null
+  encerrado_em: string | null; encerrado_por: string | null; observacao_encerramento: string | null
+  itens: { id: string; nome: string; controle: Controle; gramatura_g: number | null; quantidade: number; recebida: number | null
+    validade: string; corte_destino: string | null }[] }

@@ -16,6 +16,7 @@ type Perda = { origem: "saida" | "inventario"; motivo: string; corte_id: string;
 
 const MOTIVOS: Record<string, string> = {
   vencimento: "Descarte por validade", perda: "Perda no preparo", refeicao_equipe: "Refeição da equipe", cortesia: "Cortesia", outro: "Outro motivo",
+  transporte: "Perda no transporte entre casas",
 }
 const DATA = /^\d{4}-\d{2}-\d{2}$/
 const parte = (x: number, total: number) => (total > 0 ? percentual((x / total) * 100) : "—")
