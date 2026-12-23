@@ -53,8 +53,8 @@ export default async function Pendencias({ searchParams }: { searchParams: Promi
   // totais de verdade (a lista vem em páginas)
   const [totalR, altasR] = await Promise.all([
     supabase.from("historico_precos").select("id", { count: "exact", head: true }).eq("estabelecimento_id", s.casa.id).eq("status", "pendente"),
-    // conferência de altas (0012); sem a migração, os cards não aparecem
-    supabase.from("conferencias_preco").select("id", { count: "exact", head: true }).eq("estabelecimento_id", s.casa.id).eq("status", "aberta"),
+    // conferência de altas (0012), só de compra ainda pendente (a anulada por fora deixa a conferência aberta)
+    supabase.from("conferencias_preco").select("id, historico_precos!conferencias_preco_historico_preco_id_fkey!inner(id)", { count: "exact", head: true }).eq("estabelecimento_id", s.casa.id).eq("status", "aberta").eq("historico_precos.status", "pendente"),
   ])
   const comConferencia = !altasR.error
   const total = totalR.count ?? 0
@@ -69,8 +69,8 @@ export default async function Pendencias({ searchParams }: { searchParams: Promi
     const conferencias = new Map<string, Conferencia>()
     if (soAltas) {
       const { data, error } = await supabase.from("conferencias_preco")
-        .select(`${CONFERENCIA}, historico_precos!conferencias_preco_historico_preco_id_fkey(${COMPRA})`)
-        .eq("estabelecimento_id", s.casa.id).eq("status", "aberta")
+        .select(`${CONFERENCIA}, historico_precos!conferencias_preco_historico_preco_id_fkey!inner(${COMPRA})`)
+        .eq("estabelecimento_id", s.casa.id).eq("status", "aberta").eq("historico_precos.status", "pendente")
         .order("variacao_pct", { ascending: false }).order("id").range(de, de + POR_PAGINA - 1)
       const linhas = ((data ?? []) as unknown as ConferenciaComCompra[]).filter((c) => c.historico_precos)
       for (const { historico_precos: p, ...c } of linhas) conferencias.set(p!.id, montarConferencia(c, p!))

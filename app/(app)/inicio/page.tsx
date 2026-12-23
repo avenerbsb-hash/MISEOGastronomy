@@ -44,7 +44,7 @@ export default async function Inicio() {
   const [painel, casa, abertas, alertas, indicadores, usados, serie, oport, variacoes, niveisR] = await Promise.all([
     supabase.rpc("painel_cmv_casa", { p_estab: s.casa.id }),
     supabase.rpc("cmv_da_casa", { p_estab: s.casa.id }),
-    supabase.from("conferencias_preco").select("id", { count: "exact", head: true }).eq("estabelecimento_id", s.casa.id).eq("status", "aberta"),
+    supabase.from("conferencias_preco").select("id, historico_precos!conferencias_preco_historico_preco_id_fkey!inner(id)", { count: "exact", head: true }).eq("estabelecimento_id", s.casa.id).eq("status", "aberta").eq("historico_precos.status", "pendente"),
     alertasDaCasa(s.casa.id),
     indicadoresDaCasa(s.casa.id),
     insumosEmFichas(s.casa.id),

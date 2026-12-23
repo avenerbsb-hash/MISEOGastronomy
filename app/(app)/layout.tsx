@@ -17,7 +17,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     supabase.from("aceites_termos").select("id").eq("user_id", s.userId).eq("versao", VERSAO_TERMOS).limit(1),
     // compras esperando conferência na casa (número em Compras)
     custos && s.casa
-      ? supabase.from("conferencias_preco").select("id", { count: "exact", head: true }).eq("estabelecimento_id", s.casa.id).eq("status", "aberta")
+      ? supabase.from("conferencias_preco").select("id, historico_precos!conferencias_preco_historico_preco_id_fkey!inner(id)", { count: "exact", head: true }).eq("estabelecimento_id", s.casa.id).eq("status", "aberta").eq("historico_precos.status", "pendente")
       : null,
     // pedido da última contagem ainda não emitido (0027): aviso no Estoque
     s.casa && (ehGestor(s) || s.papel === "gerente" || s.papel === "estoquista")
