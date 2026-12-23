@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { ehGestor, exigirFuncao, obterSessao } from "@/lib/sessao"
+import { ehGestor, exigirFuncao, obterSessao, temFuncao } from "@/lib/sessao"
 import { traduzirErro } from "@/lib/erros"
 import { decimal, opcional } from "@/lib/esquemas"
 import type { Estado } from "@/components/form-acao"
@@ -335,6 +335,71 @@ export async function destinarAparas(aparas: string, _: Estado, dados: FormData)
   if (error) return { erro: traduzirErro(error) }
   revalidatePath("/porcionados", "layout")
   return { ok: "Destino salvo." }
+}
+
+// Nutrição ou proprietário: receita de massa ou recheio (0051). Linhas corte_<n> e qtd_<n>
+export async function salvarPreparo(_: Estado, dados: FormData): Promise<Estado> {
+  const s = await obterSessao()
+  if (!s.casa || !(temFuncao(s, "nutricao") || ehGestor(s))) return { erro: "Só a nutrição ou o proprietário cadastra os preparos." }
+  const nome = opcional(dados.get("nome"))
+  if (!nome) return { erro: "Informe o nome do preparo (ex.: Massa de coxinha)." }
+  const rendimento = kgParaG(dados.get("rendimento"))
+  if (Number.isNaN(rendimento) || rendimento === 0) return { erro: "Rendimento: use números em kg (ex.: 23,5) ou deixe em branco." }
+  const linhas = [...dados.keys()].map((k) => /^corte_(\d+)$/.exec(k)?.[1]).filter((n): n is string => !!n)
+    .map((n) => ({ corte: String(dados.get(`corte_${n}`) ?? ""), qtd: dados.get(`qtd_${n}`) }))
+    .filter((l) => l.corte || String(l.qtd ?? "").trim())
+  if (!linhas.length) return { erro: "Informe pelo menos um corte." }
+  if (linhas.some((l) => !new RegExp(`^${UUID}$`).test(l.corte))) return { erro: "Há uma quantidade sem corte escolhido." }
+  if (new Set(linhas.map((l) => l.corte)).size !== linhas.length) return { erro: "O mesmo corte aparece duas vezes na receita." }
+  const tipo = await controles(linhas.map((l) => l.corte))
+  const itens = linhas.map((l) => ({ corte_id: l.corte, quantidade: lerQtd(l.qtd, tipo.get(l.corte)) }))
+  if (itens.some((i) => !i.quantidade || Number.isNaN(i.quantidade))) {
+    return { erro: "Informe a quantidade de cada corte: kg nos cortes a peso (ex.: 1,5), número inteiro nos demais." }
+  }
+  const id = opcional(dados.get("id"))
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("salvar_preparo_porcionados", {
+    p_id: id ?? null, p_estab: s.casa.id, p_nome: nome, p_rendimento_g: rendimento, p_itens: itens, p_ativo: dados.get("ativo") !== "nao",
+  })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  return { ok: id ? "Receita atualizada." : "Receita cadastrada." }
+}
+
+// Nutrição: lote de massa ou recheio; a carne usada (qtd_<corte>) baixa na hora
+export async function registrarLotePreparo(_: Estado, dados: FormData): Promise<Estado> {
+  const s = await exigirFuncao(["nutricao"])
+  const preparo = String(dados.get("preparo") ?? "")
+  if (!new RegExp(`^${UUID}$`).test(preparo)) return { erro: "Escolha o preparo." }
+  const lotes = decimal.safeParse(opcional(dados.get("lotes")) ?? "")
+  if (!lotes.success || lotes.data <= 0) return { erro: "Informe quantas receitas foram feitas (ex.: 1 ou 0,5)." }
+  const pronto = kgParaG(dados.get("peso_pronto"))
+  if (Number.isNaN(pronto)) return { erro: "Peso pronto: use números em kg (ex.: 23,5)." }
+  const ids = [...dados.keys()].map((k) => new RegExp(`^qtd_(${UUID})$`).exec(k)?.[1]).filter((x): x is string => !!x)
+  const tipo = await controles(ids)
+  const itens = ids.map((id) => ({ corte_id: id, quantidade: lerQtd(dados.get(`qtd_${id}`), tipo.get(id)) }))
+  if (itens.some((i) => i.quantidade === null || Number.isNaN(i.quantidade))) {
+    return { erro: "Informe quanto foi usado de cada corte (0 se não usou): kg nos cortes a peso, número inteiro nos demais." }
+  }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("registrar_lote_preparo", {
+    p_estab: s.casa.id, p_preparo: preparo, p_lotes: lotes.data, p_peso_pronto_g: pronto || null, p_itens: itens,
+    p_observacao: opcional(dados.get("observacao")) ?? null,
+  })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  redirect("/porcionados/preparos?registrado=1")
+}
+
+// Nutrição ou proprietário: cancela o lote inteiro e devolve a carne ao estoque
+export async function cancelarLotePreparo(lote: string, _: Estado, dados: FormData): Promise<Estado> {
+  const motivo = opcional(dados.get("motivo"))
+  if (!motivo || motivo.length < 3) return { erro: "Informe o motivo do cancelamento." }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("cancelar_lote_preparo", { p_lote: lote, p_motivo: motivo })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  return { ok: "Lote cancelado. A carne voltou ao estoque." }
 }
 
 // Inventário cego: todos os cortes, qtd_<corte> (kg nos cortes a peso)

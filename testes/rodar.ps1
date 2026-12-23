@@ -80,6 +80,7 @@ try {
   P aceite  'testes/119_pesquisa_clima_jf.sql'
   P aceite  'testes/120_painel_pesquisa_clima.sql'
   P aceite  'testes/130_aproveitamento_proteinas.sql'
+  P aceite  'testes/131_lotes_de_preparo.sql'
   P aceite  'testes/121_funcoes_so_com_login.sql'
   P seed    'supabase/seed/01_insumos_giuli.sql'
   P seed    'testes/20_seed_giuli.sql'

@@ -87,6 +87,7 @@ export function Assistente({
   function avancar() {
     if (!conferir(i)) return
     const f = form.current
+    atualizar()  // inclui os campos que já vieram preenchidos e ninguém tocou
     if (rascunho && f) {
       const dados = lerValores(f)
       iniciar(async () => {

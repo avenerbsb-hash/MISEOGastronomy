@@ -44,3 +44,7 @@ export function qtdCampo(q: number | null | undefined, controle: Controle): stri
   return controle === "peso" ? kgCampo(q) : String(q)
 }
 
+
+// Receita de massa ou recheio (0051): cortes por receita, com o saldo atual de cada um
+export type Preparo = { id: string; nome: string; rendimento_g: number | null; ativo: boolean
+  itens: { corte_id: string; nome: string; controle: Controle; gramatura_g: number | null; quantidade: number; saldo: number }[] }

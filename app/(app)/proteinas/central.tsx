@@ -1,6 +1,6 @@
 import Link from "next/link"
 import {
-  ArrowUpRight, Beef, ChartPie, Scissors, Boxes, ChevronRight, ClipboardCheck, History, ListChecks, Receipt, Ruler, type LucideIcon,
+  ArrowUpRight, Beef, ChartPie, CookingPot, Scissors, Boxes, ChevronRight, ClipboardCheck, History, ListChecks, Receipt, Ruler, type LucideIcon,
 } from "lucide-react"
 import { ehGestor, podeVerCustos, temFuncao, type Funcao, type Sessao } from "@/lib/sessao"
 import { cn } from "@/lib/utils"
@@ -28,6 +28,7 @@ export function Central({ s, nAguardando, nDevolvidas }: { s: Sessao; nAguardand
       contador: nAguardando, aviso: "aguardando" }] : []),
     ...(temFuncao(s, "nutricao", "cozinha") || gerencia ? [{ href: "/porcionados", titulo: "Estoque de porções", descricao: "Saldo por corte, lotes e validade", icone: Boxes, de: ["cozinha"] as Funcao[] }] : []),
     ...(nutricao || gerencia ? [{ href: "/porcionados/saidas", titulo: "Movimentações", descricao: "Saídas por perda, validade e equipe", icone: ArrowUpRight, de: ["nutricao"] as Funcao[] }] : []),
+    ...(nutricao || gerencia ? [{ href: "/porcionados/preparos", titulo: "Massas e recheios", descricao: "A carne baixa pelo lote produzido", icone: CookingPot, de: ["nutricao"] as Funcao[] }] : []),
     ...(nutricao || gerencia ? [{ href: "/porcionados/aparas", titulo: "Aparas", descricao: "Hambúrguer, preparo, equipe ou descarte", icone: Scissors, de: ["nutricao"] as Funcao[] }] : []),
     ...(temFuncao(s, "inventario", "nutricao") || gerencia ? [{ href: "/porcionados/inventario", titulo: "Inventário", descricao: "Contagem cega das porções", icone: ListChecks, de: ["inventario"] as Funcao[] }] : []),
   ]

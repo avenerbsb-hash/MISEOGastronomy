@@ -8,17 +8,34 @@ import { cn } from "@/lib/utils"
 export type Estado = { erro?: string; ok?: string } | null
 export type Acao = (estado: Estado, dados: FormData) => Promise<Estado>
 
+// Devolve aos campos o que foi enviado (arquivo não dá: o navegador não deixa)
+function devolver(form: HTMLFormElement, enviado: FormData) {
+  const vez: Record<string, number> = {}
+  for (const c of form.elements) {
+    if (!(c instanceof HTMLInputElement || c instanceof HTMLSelectElement || c instanceof HTMLTextAreaElement)) continue
+    if (!c.name || c.disabled || ["file", "hidden", "submit", "button"].includes(c.type)) continue
+    const valores = enviado.getAll(c.name)
+    if (c instanceof HTMLInputElement && (c.type === "checkbox" || c.type === "radio")) { c.checked = valores.includes(c.value); continue }
+    const v = valores[vez[c.name] ?? 0]
+    vez[c.name] = (vez[c.name] ?? 0) + 1
+    if (typeof v === "string" && c.value !== v) c.value = v
+  }
+}
+
 // Formulário ligado a uma Server Action: mostra erro (em português) ou sucesso
 export function FormAcao({
   acao, children, className, limparAoSalvar = true,
 }: { acao: Acao; children: React.ReactNode; className?: string; limparAoSalvar?: boolean }) {
   const [estado, enviar] = useActionState(acao, null)
   const ref = useRef<HTMLFormElement>(null)
+  const enviado = useRef<FormData | null>(null)
   useEffect(() => {
     if (estado?.ok && limparAoSalvar) ref.current?.reset()
+    // o React limpa os campos depois do envio, também quando dá erro: devolve o que a pessoa digitou
+    if (estado?.erro && ref.current && enviado.current) devolver(ref.current, enviado.current)
   }, [estado, limparAoSalvar])
   return (
-    <form ref={ref} action={enviar} className={cn("grid gap-3", className)}>
+    <form ref={ref} action={enviar} onSubmit={(e) => { enviado.current = new FormData(e.currentTarget) }} className={cn("grid gap-3", className)}>
       {children}
       {estado?.erro && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{estado.erro}</p>
