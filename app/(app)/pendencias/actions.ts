@@ -25,7 +25,7 @@ export async function registrarRecebimento(itemId: string, _: Estado, dados: For
   if (error) return { erro: traduzirErro(error) }
   revalidatePath("/pendencias")
   revalidatePath("/insumos", "layout")
-  return { ok: "Recebimento registrado. Se o preço subiu acima do limite, ele aparece acima para conferência." }
+  return { ok: "Recebimento registrado. Se o preço ficou fora do limite, ele aparece acima para conferência." }
 }
 
 // ------------------------------------------------------------------ conferência de compras (0012)

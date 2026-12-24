@@ -50,6 +50,7 @@ $P -d aceite -f testes/130_aproveitamento_proteinas.sql 2>&1 | filtro
 $P -d aceite -f testes/131_lotes_de_preparo.sql 2>&1 | filtro
 $P -d aceite -f testes/132_transferencias_porcoes.sql 2>&1 | filtro
 $P -d aceite -f testes/133_fichas_ocultas.sql 2>&1 | filtro
+$P -d aceite -f testes/134_queda_de_preco.sql 2>&1 | filtro
 $P -d aceite -f testes/121_funcoes_so_com_login.sql 2>&1 | filtro
 $P -d seed -f supabase/seed/01_insumos_giuli.sql 2>&1 | filtro
 $P -d seed -f testes/20_seed_giuli.sql 2>&1 | filtro

@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react"
 import { Campo, Entrada, Selecao } from "@/components/campos"
 import { custoPorUnidade, type Dimensao } from "@/lib/formato"
+import { lerNumero } from "@/lib/numero"
 import { pctPreciso } from "@/components/indicador-preco"
 import { previaCompra, type PreviaCompra } from "@/app/(app)/insumos/actions"
 
@@ -23,6 +24,12 @@ export function CamposCompra({ insumoId, dim, unidades, rotuloQuantidade = "Quan
     return () => clearTimeout(t)
   }, [insumoId, qtd, un, valor])
 
+  // número que não dá para entender: avisa na hora, sem esperar o envio
+  const erros = [["Quantidade", qtd], ["Valor", valor]].flatMap(([campo, t]) => {
+    const erro = t.trim() ? lerNumero(t).erro : undefined
+    return erro ? [`${campo}: ${erro}`] : []
+  })
+
   return (
     <>
       <Campo rotulo={rotuloQuantidade}>
@@ -39,7 +46,9 @@ export function CamposCompra({ insumoId, dim, unidades, rotuloQuantidade = "Quan
           placeholder="ex.: 10,00" disabled={desabilitado} className="h-11" />
       </Campo>
       <div aria-live="polite" className="sm:col-span-full">
-        {previa ? (
+        {erros.length ? (
+          <p className="rounded-lg bg-alta-fundo px-3 py-2 text-sm text-alta">{erros.join(" ")}</p>
+        ) : previa ? (
           <div className={`grid gap-0.5 rounded-lg px-3 py-2 text-sm ${previa.vai_conferir ? "bg-alta-fundo text-alta" : "bg-muted"}`}>
             <span>Custo desta compra: <b className="tabular-nums">{custoPorUnidade(previa.custo_base, dim)}</b>
               {previa.custo_atual != null && previa.variacao_pct != null ? (
@@ -48,7 +57,7 @@ export function CamposCompra({ insumoId, dim, unidades, rotuloQuantidade = "Quan
             </span>
             <span className="text-xs">
               {previa.vai_conferir
-                ? `Acima do limite de ${pctPreciso(previa.limite_pct, false)}: vai entrar Em validação — custo mantido até a conferência.`
+                ? `${(previa.variacao_pct ?? 0) < 0 ? "Queda maior que" : "Acima do limite de"} ${pctPreciso(previa.limite_pct, false)}: ${(previa.variacao_pct ?? 0) < 0 ? "confira a quantidade e a unidade. Vai" : "vai"} entrar Em validação — custo mantido até a conferência.`
                 : "Ao salvar: Validada — custo atualizado na hora."}
             </span>
           </div>

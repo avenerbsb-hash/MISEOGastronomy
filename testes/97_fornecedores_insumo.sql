@@ -16,6 +16,8 @@ insert into fornecedores (id, nome) values
   ('00000000-0000-0000-0000-0000000009f3', 'Mercado Médio');
 
 -- açúcar no Alma: Barato R$ 4/kg (2 compras), Caro R$ 8/kg, Médio R$ 5 e R$ 7/kg (média ponderada 6,33)
+-- os preços variam muito de propósito: grava sem passar pela conferência (0012 e 0054)
+select set_config('app.conferido', 'sim', false);
 insert into historico_precos (insumo_id, estabelecimento_id, fornecedor_id, data_compra, quantidade, unidade, valor_total, status) values
   ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000009f1', current_date - 5, 5, 'kg', 20, 'validado'),
   ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000009f1', current_date - 4, 5, 'kg', 20, 'validado'),
@@ -26,6 +28,8 @@ insert into historico_precos (insumo_id, estabelecimento_id, fornecedor_id, data
   ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000009f1', current_date, 5, 'kg', 1, 'pendente');
 insert into historico_precos (insumo_id, estabelecimento_id, fornecedor_id, data_compra, quantidade, unidade, valor_total, fonte, status)
 values ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000009f2', current_date, 5, 'kg', 1, 'referencia', 'validado');
+
+select set_config('app.conferido', '', false);
 
 create temporary table _f as
 select * from fornecedores_do_insumo('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000e1');

@@ -12,6 +12,7 @@ import {
   chaveDescricao, ehBonificacao,
   type Arquivo, type EscolhaNota, type PreviaNota, type ResultadoImportacao, type ResultadoLeitura, type Vinculo,
 } from "@/lib/importacao"
+import { lerNumero } from "@/lib/numero"
 import { cn } from "@/lib/utils"
 import { emLotes, lerArquivosEscolhidos } from "@/lib/arquivos-notas"
 import { importarNotas, lerNotas, vinculosDoFornecedor } from "./actions"
@@ -26,7 +27,7 @@ type Grupo = {
   vinculo: Vinculo | null; ocorrencias: Ocorrencia[]
 }
 
-const numeroDigitado = (v: string) => Number(v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v)
+const numeroDigitado = (v: string) => lerNumero(v).n ?? NaN
 
 function rascunhoValido(r: Rascunho | undefined, insumos: Map<string, InsumoOpcao>): boolean {
   if (!r) return false
@@ -40,10 +41,11 @@ const chaveFornecedor = (p: PreviaNota, e: EstadoNota) =>
   e.fornecedor === "novo" ? `novo:${p.nota.emitente.documento || p.nota.emitente.nome}` : e.fornecedor
 const chaveGrupo = (fornecedor: string, descricao: string) => `${fornecedor}|${chaveDescricao(descricao)}`
 
-export function ImportarNotas({ insumos: insumosIniciais, categorias, casa, totalCasas, admin }: {
-  insumos: InsumoOpcao[]; categorias: CategoriaOpcao[]; casa: string; totalCasas: number; admin: boolean
+export function ImportarNotas({ insumos: insumosIniciais, categorias, casa, totalCasas }: {
+  insumos: InsumoOpcao[]; categorias: CategoriaOpcao[]; casa: string; totalCasas: number
 }) {
-  const [todasAsCasas, setTodasAsCasas] = useState(admin && totalCasas > 1)
+  // o preço da nota vale só para a casa escolhida; todas as casas, só marcando a cada importação
+  const [todasAsCasas, setTodasAsCasas] = useState(false)
   const [modo, setModo] = useState<"definir" | "notas">("definir")
   const [progresso, setProgresso] = useState<string | null>(null)
   const [avisos, setAvisos] = useState<string[]>([])
@@ -199,6 +201,7 @@ export function ImportarNotas({ insumos: insumosIniciais, categorias, casa, tota
         }
         setResultado(total)
         setLeitura(null)
+        setTodasAsCasas(false)
       } catch {
         // Notas já importadas são puladas numa nova tentativa (chave de acesso)
         if (total.notas.length) setResultado(total)
@@ -251,6 +254,7 @@ export function ImportarNotas({ insumos: insumosIniciais, categorias, casa, tota
               {UNIDADES_POR_DIMENSAO[ins.dimensao].map((u) => <option key={u.codigo} value={u.codigo}>{u.nome}</option>)}
             </Selecao>
             <span className="text-xs text-muted-foreground">ex.: 1 CX = 12 L · 1 KG = 1 kg</span>
+            {r?.quantidade.trim() && lerNumero(r.quantidade).erro ? <span role="alert" className="w-full text-xs font-medium text-destructive">{lerNumero(r.quantidade).erro}</span> : null}
           </div>
         ) : null}
         {cadastrando?.grupo === g.chave ? (
@@ -438,13 +442,16 @@ export function ImportarNotas({ insumos: insumosIniciais, categorias, casa, tota
           {totalCasas > 1 ? (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="size-4" checked={todasAsCasas} onChange={(e) => setTodasAsCasas(e.target.checked)} />
-              Aplicar os preços em todas as {totalCasas} casas (pesagem fica só em {casa})
+              <span>
+                Aplicar os preços em todas as {totalCasas} casas (pesagem fica só em {casa})
+                {todasAsCasas ? <b className="block text-alta">Atenção: o custo muda nas {totalCasas} casas, não só em {casa}.</b> : null}
+              </span>
             </label>
           ) : null}
           <p className="text-sm text-muted-foreground">
             {faltando.length
               ? `Falta definir ${faltando.length} produto(s) para importar.`
-              : `Tudo conferido: ${paraImportar.length} nota(s) prontas. Os preços entram validados.`}
+              : `Tudo conferido: ${paraImportar.length} nota(s) prontas. Preço muito diferente do atual fica para conferência em Compras.`}
           </p>
           <Button className="h-11 px-5" disabled={pendente || faltando.length > 0} onClick={importar}>
             {pendente ? "Importando…" : `Importar ${paraImportar.length} nota(s)`}

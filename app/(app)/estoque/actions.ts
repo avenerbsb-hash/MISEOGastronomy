@@ -7,24 +7,39 @@ import { createClient } from "@/lib/supabase/server"
 import { exigirCasa, exigirGerencia } from "@/lib/sessao"
 import { traduzirErro } from "@/lib/erros"
 import { decimal, opcional } from "@/lib/esquemas"
+import { lerNumero } from "@/lib/numero"
 import type { Estado } from "@/components/form-acao"
 
-// Contagem: um par depósito/bar por item; em branco = item não contado
+// Contagem: um par depósito/bar por item; os dois em branco = item não contado.
+// Só um preenchido não é aceito: o outro não vira zero sozinho (se não tem nada, a pessoa digita 0).
 export async function registrarContagem(_: Estado, dados: FormData): Promise<Estado> {
   const s = await exigirCasa()
   const itens: { insumo_id: string; deposito: number; bar: number }[] = []
+  const faltas: { insumo_id: string; lugar: "o depósito" | "o bar" }[] = []
+  const errados: { insumo_id: string; motivo: string }[] = []
   for (const [k, v] of dados.entries()) {
     const m = /^dep_([0-9a-f-]{36})$/.exec(k)
     if (!m) continue
     const dep = String(v).trim(), bar = String(dados.get(`bar_${m[1]}`) ?? "").trim()
     if (!dep && !bar) continue
-    const d = dep ? decimal.safeParse(dep) : { success: true as const, data: 0 }
-    const b = bar ? decimal.safeParse(bar) : { success: true as const, data: 0 }
-    if (!d.success || !b.success || d.data < 0 || b.data < 0) return { erro: "Use só números (ex.: 3 ou 1,5) na contagem." }
-    itens.push({ insumo_id: m[1], deposito: d.data, bar: b.data })
+    const [d, b] = [dep, bar].map((t) => (t ? lerNumero(t) : null))
+    const motivo = d?.erro ?? b?.erro ?? ((d?.n ?? 0) < 0 || (b?.n ?? 0) < 0 ? "a contagem não pode ser negativa." : null)
+    if (motivo) errados.push({ insumo_id: m[1], motivo: motivo === "Número inválido." ? "use só números (ex.: 3 ou 1,5)." : motivo })
+    else if (d?.n === undefined || b?.n === undefined) faltas.push({ insumo_id: m[1], lugar: d ? "o bar" : "o depósito" })
+    else itens.push({ insumo_id: m[1], deposito: d.n, bar: b.n })
   }
-  if (!itens.length) return { erro: "Preencha a contagem de pelo menos um item." }
+  if (!itens.length && !faltas.length && !errados.length) return { erro: "Preencha a contagem de pelo menos um item." }
   const supabase = await createClient()
+  if (errados.length || faltas.length) {
+    const mostrar = 6
+    const { data } = await supabase.from("insumos").select("id, nome").in("id", [...errados, ...faltas].map((x) => x.insumo_id).slice(0, mostrar))
+    const nome = new Map(((data ?? []) as { id: string; nome: string }[]).map((i) => [i.id, i.nome]))
+    const doItem = (id: string) => nome.get(id) ?? "Item"
+    if (errados.length) return { erro: `${doItem(errados[0].insumo_id)}: ${errados[0].motivo}` }
+    const lista = faltas.slice(0, mostrar).map((f) => `${doItem(f.insumo_id)} (${f.lugar})`).join(", ")
+    const resto = faltas.length > mostrar ? ` e mais ${faltas.length - mostrar}` : ""
+    return { erro: `Falta contar: ${lista}${resto}. Se não tem nada no lugar, digite 0.` }
+  }
   const { error } = await supabase.rpc("registrar_contagem", {
     p_estab: s.casa.id, p_itens: itens, p_obs: opcional(dados.get("observacao")) ?? null,
   })

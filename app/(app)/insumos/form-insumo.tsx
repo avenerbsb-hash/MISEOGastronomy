@@ -51,7 +51,7 @@ export function FormInsumo({
         <fieldset className="grid gap-3 rounded-lg border p-3">
           <legend className="px-1 text-sm font-medium">Densidade (somente admin)</legend>
           <Campo rotulo="Densidade (g por mL)" dica="Só é usada para converter massa ↔ volume quando validada.">
-            <Entrada name="densidade" inputMode="decimal" defaultValue={insumo?.densidade_g_ml ?? ""} placeholder="1,03" />
+            <Entrada name="densidade" inputMode="decimal" defaultValue={String(insumo?.densidade_g_ml ?? "").replace(".", ",")} placeholder="1,03" />
           </Campo>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="validar_densidade" defaultChecked={!!insumo?.densidade_validada_em} className="size-4" />

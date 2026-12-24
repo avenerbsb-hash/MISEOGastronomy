@@ -196,7 +196,7 @@ export async function registrarCompra(insumoId: string, _: Estado, dados: FormDa
   revalidatePath("/fichas", "layout")
   revalidatePath("/cmv")
   return gravado?.status === "pendente"
-    ? { ok: "Em validação — custo mantido. O preço subiu acima do limite da casa: confira em Compras. Até lá vale o custo anterior." }
+    ? { ok: "Em validação — custo mantido. O preço ficou muito diferente do atual: confira em Compras. Até lá vale o custo anterior." }
     : { ok: "Validada — custo atualizado. A compra entrou no custo do insumo e das fichas." }
 }
 

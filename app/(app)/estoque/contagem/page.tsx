@@ -15,7 +15,7 @@ type Linha = {
   deposito: number | null; bar: number | null; atual: number | null; data_contagem: string | null
 }
 
-// Contagem do estoque: depósito + bar por item. Em branco = não contado (vale a contagem anterior).
+// Contagem do estoque: depósito + bar por item. Os dois em branco = não contado (vale a contagem anterior).
 export default async function Contagem() {
   const s = await exigirCasa()
   const supabase = await createClient()
@@ -51,7 +51,7 @@ export default async function Contagem() {
     <div className="grid gap-4">
       <FormAcao acao={registrarContagem} limparAoSalvar={false} className="gap-3">
         <p className="text-sm text-muted-foreground">
-          Conte em <b>{linhas[0]?.unidade_compra ? "unidades de compra" : "unidades"}</b> (garrafa, unidade, kg…). Deixe em branco o que não contou: vale a contagem anterior.
+          Conte em <b>{linhas[0]?.unidade_compra ? "unidades de compra" : "unidades"}</b> (garrafa, unidade, kg…). Preencha depósito <b>e</b> bar de cada item contado; se não tem nada no lugar, digite <b>0</b>. Item não contado fica com os dois em branco: vale a contagem anterior.
         </p>
         <div className="overflow-hidden rounded-xl border">
           <div className="grid grid-cols-[minmax(0,1fr)_5rem_5rem] gap-2 border-b bg-muted/50 px-3 py-2 text-xs text-muted-foreground sm:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem]">
@@ -66,12 +66,14 @@ export default async function Contagem() {
                   <li key={l.insumo_id} className="grid grid-cols-[minmax(0,1fr)_5rem_5rem] items-center gap-2 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem]">
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium">{l.insumo}</div>
-                      <div className="text-xs text-muted-foreground">{l.unidade_compra}{s.papel === "contagem" ? "" : ` · mínimo ${numero(l.estoque_minimo)}`}</div>
+                      <div className="text-xs text-muted-foreground">{l.unidade_compra}{s.papel === "contagem" ? "" : ` · mínimo ${numero(l.estoque_minimo)}`}
+                        {l.atual != null ? <span className="block sm:hidden">última: {numero(l.deposito ?? 0)} + {numero(l.bar ?? 0)}</span> : null}
+                      </div>
                     </div>
                     <Entrada name={`dep_${l.insumo_id}`} inputMode="decimal" aria-label={`Depósito: ${l.insumo}`}
-                      placeholder={l.deposito != null ? numero(l.deposito) : "—"} className="h-11 text-center" />
+                      placeholder="—" className="h-11 text-center" />
                     <Entrada name={`bar_${l.insumo_id}`} inputMode="decimal" aria-label={`Bar: ${l.insumo}`}
-                      placeholder={l.bar != null ? numero(l.bar) : "—"} className="h-11 text-center" />
+                      placeholder="—" className="h-11 text-center" />
                     <span className="hidden text-right text-xs tabular-nums text-muted-foreground sm:block">
                       {l.atual != null ? `${numero(l.atual)} em ${dataCurta(l.data_contagem)}` : "—"}
                     </span>

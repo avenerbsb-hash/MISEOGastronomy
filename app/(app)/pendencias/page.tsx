@@ -127,7 +127,7 @@ export default async function Pendencias({ searchParams }: { searchParams: Promi
           <CardTitle>Lançar compra avulsa</CardTitle>
           <CardDescription>
             Compra sem nota fiscal (feira, mercado, emergência) em {s.casa.nome}. O custo do insumo é atualizado na hora;
-            alta acima do limite da casa vai para conferência aqui embaixo.
+            alta acima do limite da casa ou queda grande vai para conferência aqui embaixo.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -142,13 +142,13 @@ export default async function Pendencias({ searchParams }: { searchParams: Promi
           <CardTitle>Compras aguardando validação ({numero(total)})</CardTitle>
           <CardDescription>
             O custo do insumo só muda depois de validado.
-            {altas ? ` ${numero(altas)} com alta acima do limite: confira antes de aprovar.` : ""}
+            {altas ? ` ${numero(altas)} com preço fora do limite: confira antes de aprovar.` : ""}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
           {altas ? (
             <nav aria-label="Filtrar compras" className="flex flex-wrap gap-1.5 text-sm">
-              {[{ ver: "", rotulo: "Todas", n: total }, { ver: "altas", rotulo: "▲ Acima do limite", n: altas }].map((x) => {
+              {[{ ver: "", rotulo: "Todas", n: total }, { ver: "altas", rotulo: "Fora do limite", n: altas }].map((x) => {
                 const ativo = soAltas === (x.ver === "altas")
                 return (
                   <Link key={x.ver} href={href(x.ver)} aria-current={ativo ? "page" : undefined}
@@ -159,7 +159,7 @@ export default async function Pendencias({ searchParams }: { searchParams: Promi
               })}
             </nav>
           ) : null}
-          {soAltas ? <p className="text-xs text-muted-foreground">Da maior alta para a menor: as primeiras costumam ser erro de peso, embalagem ou unidade.</p> : null}
+          {soAltas ? <p className="text-xs text-muted-foreground">Da maior alta para a maior queda: as das pontas costumam ser erro de peso, embalagem ou unidade.</p> : null}
           {compras.erro || totalR.error ? <p className="text-sm text-destructive">Não foi possível carregar as compras. Atualize a página.</p>
             : listaPrecos.length === 0 ? <p className="text-sm text-muted-foreground">Nada pendente.</p> : null}
           {listaPrecos.map((p) => conferencias.has(p.id) ? (
@@ -232,7 +232,7 @@ export default async function Pendencias({ searchParams }: { searchParams: Promi
           <Card>
             <CardHeader>
               <CardTitle>Limite de conferência</CardTitle>
-              <CardDescription>Compra com alta acima deste percentual sobre o custo validado fica pendente para conferência em {s.casa.nome}. Nenhuma compra é rejeitada automaticamente.</CardDescription>
+              <CardDescription>Compra com alta acima deste percentual sobre o custo validado fica pendente para conferência em {s.casa.nome}. Queda de mais de 12% também fica (regra igual em todas as casas). Nenhuma compra é rejeitada automaticamente.</CardDescription>
             </CardHeader>
             <CardContent>
               <LimitesConferencia limites={(limites.data ?? []) as Limite[]} categorias={opcoesCat}

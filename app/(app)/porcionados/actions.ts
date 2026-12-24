@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { ehGestor, exigirFuncao, obterSessao, temFuncao } from "@/lib/sessao"
 import { traduzirErro } from "@/lib/erros"
-import { decimal, opcional } from "@/lib/esquemas"
+import { decimal, opcional, pesoKg } from "@/lib/esquemas"
 import type { Estado } from "@/components/form-acao"
 import { apagarRascunho } from "../rascunho"
 import type { Transferencia } from "./formatos"
@@ -18,7 +18,7 @@ const TIPOS_FOTO: Record<string, string> = { "image/jpeg": "jpg", "image/png": "
 function kgParaG(v: FormDataEntryValue | null): number | null {
   const t = opcional(v)
   if (t === undefined) return null
-  const r = decimal.safeParse(t)
+  const r = pesoKg.safeParse(t)
   return r.success && r.data >= 0 ? Math.round(r.data * 1000) : NaN
 }
 
@@ -245,7 +245,7 @@ export async function salvarCorte(_: Estado, dados: FormData): Promise<Estado> {
   if (!["porcao", "peso", "unidade"].includes(controle)) return { erro: "Escolha como o corte é controlado." }
   const textoG = opcional(dados.get("gramatura"))
   const g = textoG && controle !== "peso" ? decimal.safeParse(textoG) : null
-  if (g && (!g.success || g.data <= 0)) return { erro: "Gramatura: use números em gramas (ex.: 200)." }
+  if (g && (!g.success || g.data <= 0)) return { erro: `Gramatura: ${g.success ? "use números em gramas (ex.: 200)." : g.error.issues[0].message}` }
   if (controle === "porcao" && !g) return { erro: "Informe a gramatura da porção em gramas (ex.: 200)." }
   const gramatura = g?.success ? g.data : null
   const escopo = String(dados.get("escopo") ?? "casa")

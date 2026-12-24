@@ -104,7 +104,7 @@ export default async function ResumoInsumo({ params, searchParams }: { params: P
       <Card id="registrar-compra" className="scroll-mt-20">
         <CardHeader>
           <CardTitle>Registrar compra</CardTitle>
-          <CardDescription>Validada — custo atualizado na hora. Alta acima do limite da casa fica Em validação — custo mantido até a conferência em Compras.</CardDescription>
+          <CardDescription>Validada — custo atualizado na hora. Alta acima do limite da casa ou queda grande fica Em validação — custo mantido até a conferência em Compras.</CardDescription>
         </CardHeader>
         <CardContent>
           {medirNoRecebimento ? (

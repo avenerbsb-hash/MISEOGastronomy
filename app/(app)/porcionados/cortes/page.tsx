@@ -39,7 +39,7 @@ export default async function Cortes() {
           <option value="porcao">Porção</option><option value="peso">Peso (kg)</option><option value="unidade">Unidade</option>
         </Selecao>
       </Campo>
-      <Campo rotulo="Gramatura (g)"><Entrada name="gramatura" inputMode="decimal" defaultValue={c?.gramatura_g != null ? String(c.gramatura_g) : ""} placeholder="200" className="h-11" /></Campo>
+      <Campo rotulo="Gramatura (g)"><Entrada name="gramatura" inputMode="decimal" defaultValue={c?.gramatura_g != null ? String(c.gramatura_g).replace(".", ",") : ""} placeholder="200" className="h-11" /></Campo>
       <Campo rotulo="Proteína de origem">
         <Selecao name="insumo_id" defaultValue={c?.insumo_id ?? ""} className="h-11">
           <option value="">—</option>

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { exigirRecebimento } from "@/lib/sessao"
 import { traduzirErro } from "@/lib/erros"
-import { decimal, opcional } from "@/lib/esquemas"
+import { opcional, pesoKg } from "@/lib/esquemas"
 import { apagarRascunho } from "../rascunho"
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -17,7 +17,7 @@ export type Resultado = { erro: string } | { id: string; envios: Envio[] }
 function kgParaG(v: FormDataEntryValue | null): number | null {
   const t = opcional(v)
   if (t === undefined) return null
-  const r = decimal.safeParse(t)
+  const r = pesoKg.safeParse(t)
   return r.success && r.data >= 0 ? Math.round(r.data * 1000) : NaN
 }
 

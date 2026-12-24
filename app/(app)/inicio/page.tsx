@@ -150,9 +150,9 @@ export default async function Inicio() {
           delta={delta(hoje?.var_acima)} tom={tomDe(hoje?.var_acima)} serie={col("itens_acima")}
           ajuda="Itens do cardápio com CMV acima da meta da casa. Comparação: 4 semanas atrás." />
         <Card href="/pendencias" icone={ShoppingCart} titulo="Compras para conferir" valor={conferencias != null ? numero(conferencias) : "—"}
-          risco={conferencias ? "alta" : "neutro"} detalhe="alta acima do limite da casa"
+          risco={conferencias ? "alta" : "neutro"} detalhe="preço fora do limite"
           delta={delta(hoje?.var_conferencias)} tom={tomDe(hoje?.var_conferencias)} serie={col("conferencias_abertas")}
-          ajuda="Compras com alta acima do limite da casa esperando conferência. Enquanto isso, o custo anterior continua valendo." />
+          ajuda="Compras com alta acima do limite da casa ou queda grande esperando conferência. Enquanto isso, o custo anterior continua valendo." />
         <Card href={niveis ? "/alertas#niveis" : `/alertas?dias=${DIAS_ALERTA}#fichas`} icone={BookOpen} titulo="Fichas em alerta"
           valor={String(niveis ? qtdNivel(3) + qtdNivel(2) : fichasAlta.length)}
           risco={(niveis ? qtdNivel(3) + qtdNivel(2) : fichasAlta.length) ? "alta" : "neutro"}

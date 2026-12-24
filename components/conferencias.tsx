@@ -5,7 +5,7 @@ import { Entrada, Selecao } from "@/components/campos"
 import { CORES_STATUS } from "@/components/status-preco"
 import { pctPreciso } from "@/components/indicador-preco"
 
-// Conferência de compras com alta acima do limite (0012): dados de conferencias_da_casa
+// Conferência de compras com alta acima do limite (0012) ou queda grande (0054): dados de conferencias_da_casa
 export type Conferencia = {
   id: string; historico_preco_id: string; insumo_id: string; insumo: string; dimensao: Dimensao
   data_compra: string; fornecedor: string | null; documento_ref: string | null
@@ -17,6 +17,7 @@ export type Conferencia = {
 
 export function ConferenciaAberta({ c, acao }: { c: Conferencia; acao: Acao }) {
   const cor = CORES_STATUS.subiu
+  const queda = Number(c.variacao_pct) < 0
   const unidades = UNIDADES_POR_DIMENSAO[c.dimensao]
   return (
     <div className="grid gap-2 rounded-lg border p-3" style={{ borderColor: cor.fundo }}>
@@ -29,8 +30,8 @@ export function ConferenciaAberta({ c, acao }: { c: Conferencia; acao: Acao }) {
         <span className="font-medium tabular-nums">{custoPorUnidade(c.custo_novo, c.dimensao)}</span>
       </div>
       <p className="rounded-md px-3 py-2 text-sm" style={{ color: cor.texto, backgroundColor: cor.fundo }}>
-        <b>▲ {pctPreciso(c.variacao_pct)}</b> sobre o custo validado ({custoPorUnidade(c.custo_referencia, c.dimensao)} → {custoPorUnidade(c.custo_novo, c.dimensao)}).
-        {" "}Acima do limite de {pctPreciso(c.limite_pct, false)}: o custo anterior continua valendo até a conferência.
+        <b>{queda ? "▼" : "▲"} {pctPreciso(c.variacao_pct)}</b> sobre o custo validado ({custoPorUnidade(c.custo_referencia, c.dimensao)} → {custoPorUnidade(c.custo_novo, c.dimensao)}).
+        {" "}{queda ? "Queda maior que" : "Acima do limite de"} {pctPreciso(c.limite_pct, false)}: o custo anterior continua valendo até a conferência.{queda ? " Confira a quantidade e a unidade." : ""}
       </p>
       <FormAcao acao={acao} className="gap-2">
         <Entrada name="justificativa" maxLength={500} placeholder="Justificativa (opcional): ex. reajuste confirmado com o fornecedor" aria-label="Justificativa (opcional)" />
@@ -72,7 +73,7 @@ export function ConferenciasResolvidas({ lista }: { lista: Conferencia[] }) {
             <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ color: DECISAO[c.status].cor.texto, backgroundColor: DECISAO[c.status].cor.fundo }}>
               {DECISAO[c.status].rotulo}
             </span>
-            <span className="text-xs text-muted-foreground">compra de {dataCurta(c.data_compra)} · alta de {pctPreciso(c.variacao_pct)}</span>
+            <span className="text-xs text-muted-foreground">compra de {dataCurta(c.data_compra)} · {Number(c.variacao_pct) < 0 ? "queda" : "alta"} de {pctPreciso(Math.abs(c.variacao_pct), false)}</span>
           </div>
           <div className="text-xs text-muted-foreground">
             {c.justificativa ? `“${c.justificativa}” — ` : ""}{c.responsavel ?? "usuário"}, {dataHora(c.resolvido_em)}
