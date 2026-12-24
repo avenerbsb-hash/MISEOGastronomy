@@ -2,7 +2,10 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { exigirFuncao } from "@/lib/sessao"
+import { ehGestor, exigirFuncao } from "@/lib/sessao"
+import { FormAcao, BotaoEnviar } from "@/components/form-acao"
+import { AreaTexto, Campo } from "@/components/campos"
+import { aceitarDiferenca } from "../../actions"
 import { dataCurta, dataHora } from "@/lib/formato"
 import { cn } from "@/lib/utils"
 import { nomeCorte, qtd, type Controle } from "../../comum"
@@ -25,8 +28,16 @@ export default async function ResultadoInventario({ params }: { params: Promise<
   const i = ((inv.data ?? []) as { id: string; numero: number; contado_em: string; contador: string | null; vendas_ate: string }[]).find((x) => x.id === id)
   if (!i) notFound()
   const linhas = (res.data ?? []) as Linha[]
-  const divergentes = linhas.filter((l) => Number(l.diferenca) !== 0)
-  const { data: obs } = await supabase.from("inventarios_porcoes").select("observacao").eq("id", id).maybeSingle()
+  const [{ data: obs }, acertosR] = await Promise.all([
+    supabase.from("inventarios_porcoes").select("observacao").eq("id", id).maybeSingle(),
+    supabase.from("acertos_inventario").select("corte_id, motivo").eq("inventario_id", id),
+  ])
+  const aceitas = new Map(((acertosR.data ?? []) as { corte_id: string; motivo: string }[]).map((a) => [a.corte_id, a.motivo]))
+  const divergentes = linhas.filter((l) => Number(l.diferenca) !== 0 && !aceitas.has(l.corte_id))
+  // só o inventário mais recente acerta o saldo, e só corte que foi contado
+  const maisNovo = ((inv.data ?? []) as { id: string }[])[0]?.id === id
+  const aceitaveis = divergentes.filter((l) => l.contado != null)
+  const diferenca = (l: Linha) => `${Number(l.diferenca) > 0 ? "sobra" : "falta"} de ${qtd(Math.abs(Number(l.diferenca)), l.controle)}`
 
   return (
     <div className="grid gap-5">
@@ -44,7 +55,8 @@ export default async function ResultadoInventario({ params }: { params: Promise<
       ) : (
         <>
           <p className={cn("rounded-md px-3 py-2 text-sm font-semibold", divergentes.length ? "bg-alta-fundo text-alta" : "bg-queda-fundo text-queda")}>
-            {divergentes.length ? `${divergentes.length} corte(s) com diferença. Tolerância zero: cada diferença precisa de explicação.` : "Tudo bateu com o esperado."}
+            {divergentes.length ? `${divergentes.length} corte(s) com diferença sem explicação. Tolerância zero: cada diferença precisa de explicação.`
+              : aceitas.size ? "Todas as diferenças foram explicadas e o saldo já foi acertado." : "Tudo bateu com o esperado."}
           </p>
           <div className="overflow-x-auto rounded-xl border">
             <table className="w-full min-w-[40rem] text-sm">
@@ -61,7 +73,7 @@ export default async function ResultadoInventario({ params }: { params: Promise<
                 {linhas.map((l) => {
                   const dif = Number(l.diferenca)
                   return (
-                    <tr key={l.corte_id} className={cn(dif !== 0 && "bg-alta-fundo/40")}>
+                    <tr key={l.corte_id} className={cn(dif !== 0 && !aceitas.has(l.corte_id) && "bg-alta-fundo/40")}>
                       <td className="px-3 py-2 font-medium">{nomeCorte({ nome: l.corte, gramatura_g: l.gramatura_g, controle: l.controle })}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{l.contado == null ? "não contado" : qtd(l.contado, l.controle)}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{qtd(l.esperado, l.controle)}</td>
@@ -69,7 +81,8 @@ export default async function ResultadoInventario({ params }: { params: Promise<
                         {dif === 0 ? "—" : `${dif > 0 ? "+" : "−"}${qtd(Math.abs(dif), l.controle)}`}
                       </td>
                       <td className="px-3 py-2 text-xs text-muted-foreground">
-                        {qtd(l.entradas, l.controle)} recebidos − {qtd(l.saidas, l.controle)} em saídas − {qtd(l.vendas, l.controle)} vendidos
+                        {qtd(l.entradas, l.controle)} recebidos − {qtd(l.saidas, l.controle)} em saídas e acertos − {qtd(l.vendas, l.controle)} vendidos
+                        {aceitas.has(l.corte_id) ? <span className="block text-foreground">Aceita: {aceitas.get(l.corte_id)}</span> : null}
                       </td>
                     </tr>
                   )
@@ -79,8 +92,37 @@ export default async function ResultadoInventario({ params }: { params: Promise<
           </div>
           <p className="text-xs text-muted-foreground">
             Falta (−) pode ser venda de produto sem ligação ao prato, saída não registrada, porção fora da gramatura ou desvio. Sobra (+) costuma ser produto vendido ligado ao prato errado.
-            A explicação de cada diferença em R$ e o painel de auditoria vêm na próxima etapa.
           </p>
+          {ehGestor(s) && maisNovo && aceitaveis.length ? (
+            <section className="grid gap-3 rounded-xl border p-4">
+              <div>
+                <h2 className="text-base font-semibold">Aceitar a diferença</h2>
+                <p className="text-sm text-muted-foreground">
+                  Depois de apurar o que houve, marque os cortes e explique. O saldo passa a ser o contado e a mesma diferença não aparece no próximo inventário.
+                  Fica gravado quem aceitou e não dá para desfazer.
+                </p>
+              </div>
+              <FormAcao acao={aceitarDiferenca.bind(null, id)} className="gap-3">
+                <ul className="divide-y rounded-xl border">
+                  {aceitaveis.map((l) => (
+                    <li key={l.corte_id}>
+                      <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2 text-sm">
+                        <input type="checkbox" name="corte" value={l.corte_id} className="size-5" />
+                        <span><b>{nomeCorte({ nome: l.corte, gramatura_g: l.gramatura_g, controle: l.controle })}</b> · {diferenca(l)}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                <Campo rotulo="O que houve?">
+                  <AreaTexto name="motivo" required minLength={3} maxLength={500} className="min-h-20 text-base" placeholder="ex.: duas porções descartadas no sábado sem registro" />
+                </Campo>
+                <div><BotaoEnviar className="h-11 px-5">Aceitar e acertar o saldo</BotaoEnviar></div>
+              </FormAcao>
+            </section>
+          ) : null}
+          {ehGestor(s) && !maisNovo && divergentes.length ? (
+            <p className="text-sm text-muted-foreground">Já existe um inventário mais novo. O saldo se acerta sempre pelo mais recente.</p>
+          ) : null}
         </>
       )}
     </div>

@@ -18,6 +18,7 @@ export type Sessao = {
   casa: Casa | null        // casa selecionada no topo
   papel: Papel | null      // papel na casa selecionada
   funcoes: Funcao[]        // funções por setor na casa selecionada (administrador: todas)
+  trocarSenha: boolean     // senha provisória: pede uma nova antes de abrir o app (0055)
 }
 
 export const COOKIE_CASA = "miseo_casa"
@@ -31,21 +32,26 @@ export const obterSessao = cache(async (): Promise<Sessao> => {
   if (!claims?.sub) redirect("/login")
   const user = { id: claims.sub, email: claims.email }
 
-  const { data: perfil } = await supabase
-    .from("perfis").select("nome, admin, ativo").eq("user_id", user.id).maybeSingle()
+  // banco fora do ar não é "sem acesso": a falha vai para a tela de erro
+  const falhou = (e: { message: string } | null) => { if (e) throw new Error(`Não foi possível ler o seu acesso: ${e.message}`) }
+  const { data: perfil, error: erroPerfil } = await supabase
+    .from("perfis").select("*").eq("user_id", user.id).maybeSingle()
 
+  falhou(erroPerfil)
   const admin = !!(perfil?.admin && perfil?.ativo)
   let casas: Casa[] = []
   if (perfil?.ativo) {
     if (admin) {
       // "*": a logo (0021) vem junto quando a coluna existe
-      const { data } = await supabase.from("estabelecimentos").select("*").eq("ativo", true).order("nome")
+      const { data, error } = await supabase.from("estabelecimentos").select("*").eq("ativo", true).order("nome")
+      falhou(error)
       casas = (data ?? []).map((c) => ({ id: c.id as string, nome: c.nome as string, papel: "admin" as const, logo: (c.logo_url as string | null) ?? null }))
     } else {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("acessos_estabelecimento")
         .select("papel, estabelecimentos(*)")
         .eq("user_id", user.id)
+      falhou(error)
       casas = (data ?? [])
         .map((a) => {
           const e = a.estabelecimentos as unknown as { id: string; nome: string; logo_url?: string | null } | null
@@ -76,6 +82,7 @@ export const obterSessao = cache(async (): Promise<Sessao> => {
     casa,
     papel: casa?.papel ?? null,
     funcoes,
+    trocarSenha: perfil?.trocar_senha === true,
   }
 })
 

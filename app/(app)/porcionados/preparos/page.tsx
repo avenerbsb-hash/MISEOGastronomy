@@ -25,7 +25,7 @@ export default async function Preparos({ searchParams }: { searchParams: Promise
   const cadastra = registra || ehGestor(s)
   const supabase = await createClient()
   const { data, error } = await supabase.rpc("lotes_preparo_lista", { p_estab: s.casa.id, p_dias: 30 })
-  if (error) return <p className="text-sm text-muted-foreground">Os lotes de massas e recheios ainda não estão ativos nesta base (migração 0051).</p>
+  if (error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   const lotes = (data ?? []) as Lote[]
 
   return (

@@ -48,9 +48,9 @@ export function EntradaFotos({ name = "fotos", rotulo = "Fotos (opcional)", obri
   }
   const tem = miniaturas.length > 0
   return (
-    <label className={cn("grid gap-1.5 text-sm", obrigatoria && !tem && "rounded-xl border border-dashed border-blue-400 p-3")}>
+    <label className={cn("grid gap-1.5 text-sm", obrigatoria && !tem && "rounded-xl border border-dashed border-laranja p-3")}>
       <span className="flex items-center gap-1.5 font-medium">
-        {obrigatoria ? <Camera className="size-4 text-blue-700" aria-hidden /> : null}
+        {obrigatoria ? <Camera className="size-4 text-laranja" aria-hidden /> : null}
         {rotulo}
       </span>
       <input ref={ref} type="file" name={name} accept="image/jpeg,image/png,image/webp" multiple required={!!obrigatoria}

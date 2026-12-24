@@ -13,8 +13,8 @@ export default function PaginaLogin() {
     <main className="mx-auto flex min-h-dvh max-w-sm items-center px-4">
       <Card className="w-full">
         <CardHeader>
-          <LogoMiseo className="mb-2 size-16" />
-          <CardTitle className="text-xl">MISEO</CardTitle>
+          <LogoMiseo className="mb-4 h-9 w-auto" />
+          <CardTitle className="text-xl">Entrar</CardTitle>
           <CardDescription>Fichas técnicas e CMV do Grupo JF+</CardDescription>
         </CardHeader>
         <CardContent>
@@ -27,7 +27,8 @@ export default function PaginaLogin() {
             </Campo>
             <BotaoEnviar className="w-full" enviando="Entrando…">Entrar</BotaoEnviar>
           </FormAcao>
-          <p className="mt-4 text-center text-xs text-muted-foreground">
+          <p className="mt-2 text-center text-sm"><Link href="/login/esqueci" className="inline-flex min-h-11 items-center underline">Esqueci a senha</Link></p>
+          <p className="mt-2 text-center text-xs text-muted-foreground">
             <Link href="/termos" className="underline">Termos de Uso</Link> · <Link href="/privacidade" className="underline">Política de Privacidade</Link>
           </p>
         </CardContent>

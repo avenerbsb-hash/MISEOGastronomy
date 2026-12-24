@@ -11,7 +11,7 @@ import { alternarItemEstoque, salvarItemEstoque } from "../actions"
 export const metadata: Metadata = { title: "Itens do estoque" }
 
 type Item = {
-  id: string; insumo_id: string; unidade_compra: string; conteudo: number | null; estoque_minimo: number; ativo: boolean
+  id: string; insumo_id: string; unidade_compra: string; conteudo: number | null; estoque_minimo: number; pack: number; ativo: boolean
   insumos: { nome: string; dimensao: string } | null
 }
 const UNIDADE_BASE: Record<string, string> = { massa: "g", volume: "mL", contagem: "un" }
@@ -22,12 +22,12 @@ export default async function ItensEstoque() {
   const s = await exigirGerencia()
   const supabase = await createClient()
   const [itens, insumos] = await Promise.all([
-    supabase.from("estoque_itens").select("id, insumo_id, unidade_compra, conteudo, estoque_minimo, ativo, insumos(nome, dimensao)")
+    supabase.from("estoque_itens").select("id, insumo_id, unidade_compra, conteudo, estoque_minimo, pack, ativo, insumos(nome, dimensao)")
       .eq("estabelecimento_id", s.casa.id),
     todasAsPaginas<{ id: string; nome: string }>((de, ate) =>
       supabase.from("insumos").select("id, nome").eq("ativo", true).or(daCasa(s.casa.id)).order("nome").order("id").range(de, ate)),
   ])
-  if (itens.error) return <p className="text-sm text-muted-foreground">O controle de estoque ainda não está ativo nesta base (migração 0019).</p>
+  if (itens.error) throw new Error("Não foi possível abrir os itens do estoque.")
   const lista = ((itens.data ?? []) as unknown as Item[]).sort((a, b) =>
     Number(b.ativo) - Number(a.ativo) || (a.insumos?.nome ?? "").localeCompare(b.insumos?.nome ?? "", "pt-BR"))
   const controlados = new Set(lista.filter((i) => i.ativo).map((i) => i.insumo_id))
@@ -43,6 +43,7 @@ export default async function ItensEstoque() {
         <h2 className="text-base font-semibold">Itens controlados <span className="text-sm font-normal text-muted-foreground">({controlados.size})</span></h2>
         <p className="text-sm text-muted-foreground">
           Unidade de compra é como o item é contado e pedido (garrafa, unidade, kg…). O conteúdo (em g, mL ou un) serve só para o valor estimado do pedido.
+          Em <b>itens por caixa</b>, digite quantas unidades vêm na caixa do fornecedor (1 = avulso): o pedido arredonda para caixas inteiras.
         </p>
         {lista.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum item ainda.</p> : (
           <ul className="divide-y rounded-xl border">
@@ -55,7 +56,7 @@ export default async function ItensEstoque() {
                   </FormAcao>
                 </div>
                 {i.ativo ? (
-                  <FormAcao acao={salvarItemEstoque} limparAoSalvar={false} className="grid-cols-2 items-end gap-2 sm:grid-cols-[8rem_7rem_9rem_auto]">
+                  <FormAcao acao={salvarItemEstoque} limparAoSalvar={false} className="grid-cols-2 items-end gap-2 sm:grid-cols-[8rem_7rem_9rem_8rem_auto]">
                     <input type="hidden" name="insumo_id" value={i.insumo_id} />
                     <label className="grid gap-1 text-xs text-muted-foreground">Unidade
                       <Entrada name="unidade_compra" defaultValue={i.unidade_compra} maxLength={30} required className="h-10" />
@@ -65,6 +66,9 @@ export default async function ItensEstoque() {
                     </label>
                     <label className="grid gap-1 text-xs text-muted-foreground">Conteúdo ({UNIDADE_BASE[i.insumos?.dimensao ?? ""] ?? "base"})
                       <Entrada name="conteudo" inputMode="decimal" defaultValue={br(i.conteudo)} className="h-10" />
+                    </label>
+                    <label className="grid gap-1 text-xs text-muted-foreground">Itens por caixa
+                      <Entrada name="pack" inputMode="numeric" defaultValue={i.pack} className="h-10" />
                     </label>
                     <BotaoEnviar variant="outline" className="h-10 px-4">Salvar</BotaoEnviar>
                   </FormAcao>

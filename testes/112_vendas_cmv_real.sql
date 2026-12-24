@@ -57,7 +57,7 @@ end $$;
 select importar_vendas('00000000-0000-0000-0000-0000000000e1', 'reimportado.xlsx', '[
   {"data_inicio":"2026-11-02","codigo":"44","produto":"FITZGERALD","quantidade":12,"valor":422.4,"valor_sem_servico":384},
   {"data_inicio":"2026-11-03","codigo":"900","produto":"PRATO DA CASA","quantidade":1,"valor":22,"valor_sem_servico":20}
-]'::jsonb);
+]'::jsonb, true);
 select pg_temp.ok('reimportação substitui o período',
   (select sum(quantidade) = 13 from vendas_produtos where estabelecimento_id = '00000000-0000-0000-0000-0000000000e1'));
 select pg_temp.ok('importação antiga sem linhas some',

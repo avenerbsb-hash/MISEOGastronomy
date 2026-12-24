@@ -67,7 +67,7 @@ export function AlertasNiveis({ linhas, janela, nivel, grupo, erro }: {
         </nav>
       </div>
 
-      {erro ? <p className="text-sm text-destructive">Os níveis de alerta ainda não estão ativos (migração 0026).</p> : (
+      {erro ? <p className="text-sm text-destructive">Não foi possível carregar os níveis de alerta. Recarregue a página.</p> : (
         <>
           <div className="flex flex-wrap gap-1.5">
             <Link href={href({ nivel: 0 })} className={chip(!nivel)}>Todos <span className="opacity-70">{conta(1) + conta(2) + conta(3)}</span></Link>
@@ -82,7 +82,24 @@ export function AlertasNiveis({ linhas, janela, nivel, grupo, erro }: {
           </div>
 
           {lista.length ? (
-            <div className="overflow-x-auto rounded-xl border">
+            <>
+            <ul className="divide-y rounded-xl border md:hidden">
+              {lista.map((a) => (
+                <li key={a.receita_id} className="grid gap-1.5 px-4 py-3 text-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <Link href={`/fichas/${a.receita_id}`} className="min-w-0 font-medium hover:underline">{a.produto}</Link>
+                    <SeloNivel nivel={a.nivel} />
+                  </div>
+                  <p className="tabular-nums text-muted-foreground">
+                    Custo {reais(a.custo_antes)} → <b className="text-foreground">{reais(a.custo_hoje)}</b>
+                    {a.cmv_hoje != null ? <> · CMV {percentual(a.cmv_antes)} → <b className={Number(a.cmv_hoje) > Number(a.meta_pct) ? "text-alta" : "text-queda"}>{percentual(a.cmv_hoje)}</b></> : " · sem preço de venda"}
+                  </p>
+                  <p className="text-xs">{motivos(a).join(" · ")}</p>
+                  {a.insumos ? <p className="text-xs text-muted-foreground">Subiu por: {a.insumos}</p> : null}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto rounded-xl border md:block">
               <table className="w-full min-w-[720px] text-sm">
                 <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                   <tr>
@@ -125,6 +142,7 @@ export function AlertasNiveis({ linhas, janela, nivel, grupo, erro }: {
                 </tbody>
               </table>
             </div>
+            </>
           ) : <p className="rounded-xl border px-4 py-6 text-center text-sm text-muted-foreground">Nenhuma ficha do cardápio neste filtro.</p>}
         </>
       )}

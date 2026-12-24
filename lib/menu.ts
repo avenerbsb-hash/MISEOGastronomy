@@ -20,7 +20,7 @@ export function descricaoUsuario(s: Sessao): string {
 
 // Menu por categorias, barra inferior e ações rápidas. Cada item só aparece para quem pode abrir a página
 // (as mesmas regras de exigirCustos / exigirGerencia / exigirProducao / exigirFuncao das telas).
-export function montarMenu(s: Sessao, n: Contadores): {
+export function montarMenu(s: Sessao, n: Contadores, grupo = false): {
   grupos: GrupoMenu[]; inicio: string; estoque?: ItemMenu; alertas?: ItemMenu; acoes: AcaoRapida[]
 } {
   const custos = podeVerCustos(s)
@@ -39,6 +39,7 @@ export function montarMenu(s: Sessao, n: Contadores): {
   const grupos = ([
     { id: "inicio", rotulo: "Início", itens: [
       ...(gestor ? [{ href: "/inicio", rotulo: "Visão geral", icone: "inicio" }] : []),
+      ...(grupo ? [{ href: "/grupo", rotulo: "Grupo", icone: "casas" }] : []),
       ...(setor && s.funcoes.length ? [{ href: "/porcionados/inicio", rotulo: "Minhas tarefas", icone: "tarefas" }] : []),
       ...(gestor ? [{ href: "/alertas", rotulo: "Alertas", icone: "alertas" }] : []),
     ] },

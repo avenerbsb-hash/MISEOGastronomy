@@ -18,8 +18,7 @@ export function EstruturaApp({ menu, casas, casa, usuario, sair, children }: {
         {/* celular: faixa da marca (no computador a marca e a casa ficam no menu lateral) */}
         <header className="sticky top-0 z-30 bg-painel text-white md:hidden print:hidden" style={{ paddingTop: "env(safe-area-inset-top)" }}>
           <div className="flex h-14 items-center gap-2.5 px-4">
-            <LogoMiseo className="size-8 shrink-0" />
-            <span className="text-[15px] font-semibold tracking-[0.22em]">MISEO</span>
+            <LogoMiseo negativa className="h-[22px] w-auto shrink-0" />
             {casa ? (
               <span className="ml-auto flex min-w-0 items-center gap-2 text-sm text-painel-texto">
                 {casa.logo ? <LogoCasa url={casa.logo} nome={casa.nome} className="h-7 rounded bg-white" /> : null}

@@ -23,7 +23,7 @@ export default async function Aparas() {
   const edita = temFuncao(s, "nutricao") || ehGestor(s)
   const supabase = await createClient()
   const { data, error } = await supabase.rpc("aparas_porcionados_lista", { p_estab: s.casa.id, p_dias: 30 })
-  if (error) return <p className="text-sm text-muted-foreground">O destino das aparas ainda não está ativo nesta base (migração 0050).</p>
+  if (error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   const lista = (data ?? []) as Apara[]
   const pendentes = lista.filter((a) => !a.destinacao)
   const definidas = lista.filter((a) => a.destinacao)

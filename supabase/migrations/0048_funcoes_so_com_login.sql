@@ -21,6 +21,7 @@ declare
     'public.casas_integracao_vendas(text)',
     'public.importar_vendas_integracao(text, uuid, text, jsonb)',
     'public.registrar_sincronizacao_vendas(text, uuid, boolean, text)',
+    'public.ligar_loja_gibar(text, uuid, text, text)',
     'public.clima_jf_casa(text)',
     'public.receber_clima_jf(text, uuid, jsonb)'];
   v_abertas oid[];

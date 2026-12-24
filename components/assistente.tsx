@@ -165,7 +165,7 @@ export function Assistente({
             className={cn("grid gap-4", k === i && "animate-in fade-in duration-200", k === i && (direcao > 0 ? "slide-in-from-right-6" : "slide-in-from-left-6"))}
           >
             <div className="grid gap-1">
-              {e.secao ? <p className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-400">{e.secao}</p> : null}
+              {e.secao ? <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{e.secao}</p> : null}
               <h1 id={`etapa-${e.id}`} className="text-2xl font-semibold leading-tight">{e.titulo}</h1>
               {e.dica ? <div className="text-sm text-muted-foreground">{e.dica}</div> : null}
             </div>

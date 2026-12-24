@@ -75,13 +75,13 @@ function CartaoCentral({ c, principal }: { c: Cartao; principal: boolean }) {
   return (
     <Link href={c.href}
       className={cn("group relative flex min-h-36 flex-col gap-3 rounded-2xl border p-4 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] sm:min-h-40",
-        principal ? "border-laranja bg-laranja text-white shadow-sm shadow-laranja/20" : "bg-card hover:border-laranja/40")}>
-      <span className={cn("flex size-11 items-center justify-center rounded-xl", principal ? "bg-white/20 text-white" : "bg-laranja/10 text-laranja")}>
+        principal ? "border-laranja bg-laranja text-painel shadow-sm shadow-laranja/20" : "bg-card hover:border-laranja/40")}>
+      <span className={cn("flex size-11 items-center justify-center rounded-xl", principal ? "bg-painel/10 text-painel" : "bg-laranja/10 text-laranja")}>
         <Icone className="size-[22px]" aria-hidden />
       </span>
       {c.contador ? (
         <span className={cn("absolute right-3 top-3 flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-xs font-bold tabular-nums",
-          principal ? "bg-white text-laranja" : "bg-laranja text-white")} title={`${c.contador} ${c.aviso ?? ""}`}>
+          principal ? "bg-painel text-white" : "bg-laranja text-painel")} title={`${c.contador} ${c.aviso ?? ""}`}>
           {c.contador}<span className="sr-only"> {c.aviso}</span>
         </span>
       ) : null}
@@ -89,7 +89,7 @@ function CartaoCentral({ c, principal }: { c: Cartao; principal: boolean }) {
         <span className="flex items-center gap-1 text-[15px] font-semibold leading-tight">
           {c.titulo}<ChevronRight className="size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-60" aria-hidden />
         </span>
-        <span className={cn("text-xs leading-snug", principal ? "text-white/85" : "text-muted-foreground")}>{c.descricao}</span>
+        <span className={cn("text-xs leading-snug", principal ? "text-painel" : "text-muted-foreground")}>{c.descricao}</span>
       </span>
     </Link>
   )

@@ -20,7 +20,7 @@ const esquemaNovo = z.object({
   email: z.string().trim().toLowerCase().email("E-mail inválido."),
   senha: z.string().min(8, "A senha provisória precisa ter pelo menos 8 caracteres."),
   casa: z.string().min(1, "Escolha a casa."),
-  nivel: z.coerce.number().int().min(0, "Escolha o nível.").max(4),
+  nivel: z.coerce.number().int().min(0, "Escolha o nível.").max(5),
 })
 
 // Funções por setor marcadas no formulário (valores conhecidos apenas)
@@ -60,10 +60,13 @@ export async function criarUsuario(_: Estado, dados: FormData): Promise<Estado> 
       if (r.error) return { erro: traduzirErro(r.error) }
     }
   }
+  // a senha provisória é trocada no primeiro acesso (0055; sem a migração, segue sem pedir)
+  const troca = await supabase.rpc("exigir_nova_senha", { p_user: novo.id })
+  const aviso = troca.error ? "" : " No primeiro acesso, o app pede para criar a própria senha."
   revalidatePath("/usuarios")
   return data.session
-    ? { ok: `Login criado para ${v.data.nome}. Ele já pode entrar com ${v.data.email} e a senha provisória.` }
-    : { ok: `Login criado para ${v.data.nome}. O Supabase enviou um e-mail de confirmação para ${v.data.email}: depois de confirmar, ele entra com a senha provisória.` }
+    ? { ok: `Login criado para ${v.data.nome}: entra com ${v.data.email} e a senha provisória.${aviso}` }
+    : { ok: `Login criado para ${v.data.nome}. Um e-mail de confirmação foi enviado para ${v.data.email}: depois de confirmar, a pessoa entra com a senha provisória.${aviso}` }
 }
 
 // Nível de cada casa (0 = sem acesso)
@@ -74,7 +77,7 @@ export async function salvarNiveis(userId: string, _: Estado, dados: FormData): 
     const valor = dados.get(`nivel_${c.id}`)
     if (valor == null) continue
     const nivel = Number(valor)
-    if (![0, 1, 2, 3, 4].includes(nivel)) return { erro: "Nível inválido." }
+    if (![0, 1, 2, 3, 4, 5].includes(nivel)) return { erro: "Nível inválido." }
     const r = await supabase.rpc("definir_acesso_nivel", { p_user: userId, p_estab: c.id, p_nivel: nivel })
     if (r.error) return { erro: traduzirErro(r.error) }
   }
@@ -93,6 +96,15 @@ export async function salvarFuncoes(userId: string, _: Estado, dados: FormData):
   }
   revalidatePath("/usuarios")
   return { ok: "Funções salvas." }
+}
+
+// Próximo acesso: a pessoa entra com a senha atual e cria outra
+export async function pedirNovaSenha(userId: string): Promise<Estado> {
+  await exigirAdmin()
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("exigir_nova_senha", { p_user: userId })
+  if (error) return { erro: traduzirErro(error) }
+  return { ok: "Pronto: no próximo acesso o app pede uma nova senha." }
 }
 
 // Ativar / desativar (desativado não entra em nenhuma casa; nada é apagado)

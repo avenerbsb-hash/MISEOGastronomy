@@ -6,7 +6,7 @@ import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
 import { exigirCustos } from "@/lib/sessao"
 import { traduzirErro } from "@/lib/erros"
-import { UNIDADES_POR_DIMENSAO, type Dimensao } from "@/lib/formato"
+import { dataHora, hojeSP, UNIDADES_POR_DIMENSAO, type Dimensao } from "@/lib/formato"
 import type { Estado } from "@/components/form-acao"
 
 import { decimal, opcional, texto } from "@/lib/esquemas"
@@ -144,7 +144,7 @@ export async function criarInsumoRapido(_: EstadoNovoInsumo, dados: FormData): P
 // ------------------------------------------------------------------ registrar compra (lançada à mão)
 // Entra validada e atualiza o custo; alta acima do limite da casa vira conferência (trigger da 0012).
 const esquemaCompra = z.object({
-  data_compra: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data da compra."),
+  data_compra: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data da compra.").refine((d) => d <= hojeSP(), "A data da compra não pode ser futura."),
   fornecedor_id: z.string().uuid().optional(),
   quantidade: decimal.pipe(z.number().positive("A quantidade deve ser maior que zero.")),
   unidade: z.string().min(1, "Escolha a unidade."),
@@ -174,6 +174,17 @@ export async function registrarCompra(insumoId: string, _: Estado, dados: FormDa
   const permitidas = UNIDADES_POR_DIMENSAO[insumo.dimensao as Dimensao].map((u) => u.codigo)
   if (!permitidas.includes(v.data.unidade)) {
     return { erro: `Este insumo é medido em ${permitidas.join(" ou ")}. Informe a quantidade pesada ou contada nessa unidade.` }
+  }
+
+  // compra igual (mesmo insumo, dia, quantidade e valor): avisa antes de gravar de novo
+  if (dados.get("repetida") !== "on") {
+    const { data: iguais, error: erroIguais } = await supabase.from("historico_precos").select("criado_em, documento_ref")
+      .eq("insumo_id", insumoId).eq("estabelecimento_id", s.casa.id).eq("data_compra", v.data.data_compra).neq("status", "rejeitado")
+      .neq("fonte", "referencia").eq("valor_total", Math.round(v.data.valor_total * 100) / 100).eq("quantidade", v.data.quantidade).eq("unidade", v.data.unidade).limit(1)
+    if (erroIguais) return { erro: traduzirErro(erroIguais) }
+    if (iguais?.length) {
+      return { erro: `Já existe uma compra igual neste dia, lançada em ${dataHora(iguais[0].criado_em)}${iguais[0].documento_ref ? ` (${iguais[0].documento_ref})` : ""}. Se for outra compra, marque “É outra compra igual” e envie de novo.`, campo: "repetida" }
+    }
   }
 
   const { data: gravado, error } = await supabase.from("historico_precos").insert({

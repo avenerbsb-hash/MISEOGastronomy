@@ -29,7 +29,7 @@ export default async function Saidas({ searchParams }: { searchParams: Promise<{
   const cancela = temFuncao(s, "nutricao") || ehGestor(s)
   const supabase = await createClient()
   const lista = await supabase.rpc("saidas_porcionados_lista", { p_estab: s.casa.id, p_dias: 30 })
-  if (lista.error) return <p className="text-sm text-muted-foreground">As saídas ainda não estão ativas nesta base (migração 0038).</p>
+  if (lista.error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   const saidas = (lista.data ?? []) as Saida[]
 
   return (

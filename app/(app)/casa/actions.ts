@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { exigirCustos } from "@/lib/sessao"
 import { traduzirErro } from "@/lib/erros"
+import { cnpjValido, limparDocumento } from "@/lib/cnpj"
 import type { Estado } from "@/components/form-acao"
 
 const TIPOS: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" }
@@ -20,7 +21,7 @@ export async function enviarLogo(_: Estado, dados: FormData): Promise<Estado> {
   const supabase = await createClient()
   const caminho = `${s.casa.id}/logo-${Date.now()}.${ext}`
   const { error: erroEnvio } = await supabase.storage.from("logos").upload(caminho, arquivo, { contentType: arquivo.type, upsert: false })
-  if (erroEnvio) return { erro: erroEnvio.message.includes("Bucket not found") ? "O armazenamento de logos ainda não está ativo (migração 0021)." : `Não foi possível enviar a imagem: ${erroEnvio.message}` }
+  if (erroEnvio) return { erro: erroEnvio.message.includes("Bucket not found") ? "O armazenamento de logos não está disponível. Avise o administrador." : `Não foi possível enviar a imagem: ${erroEnvio.message}` }
   const { data } = supabase.storage.from("logos").getPublicUrl(caminho)
   const { error } = await supabase.rpc("definir_logo_casa", { p_estab: s.casa.id, p_url: data.publicUrl })
   if (error) return { erro: traduzirErro(error) }
@@ -43,6 +44,28 @@ export async function removerLogo(): Promise<Estado> {
   return { ok: "Logo removida." }
 }
 
+// CNPJ da casa (0058): confere o destinatário das notas importadas
+export async function salvarLojaGibar(_: Estado, dados: FormData): Promise<Estado> {
+  const s = await exigirCustos()
+  const supabase = await createClient()
+  const codigo = String(dados.get("loja") ?? "").trim()
+  const { error } = await supabase.rpc("definir_loja_gibar", { p_estab: s.casa.id, p_codigo: codigo || null })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/casa")
+  return { ok: codigo ? "Loja ligada a esta casa." : "Código apagado: o app reconhece de novo pelo nome." }
+}
+
+export async function salvarCnpj(_: Estado, dados: FormData): Promise<Estado> {
+  const s = await exigirCustos()
+  const cnpj = limparDocumento(String(dados.get("cnpj") ?? ""))
+  if (cnpj && !cnpjValido(cnpj)) return { erro: "CNPJ inválido. Confira os números." }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("definir_cnpj_casa", { p_estab: s.casa.id, p_cnpj: cnpj || null })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/casa")
+  return { ok: cnpj ? "CNPJ salvo. As próximas notas já são conferidas." : "CNPJ removido." }
+}
+
 // Limites de alerta das fichas por grupo (0026); "Voltar ao padrão" apaga o ajuste da casa
 export async function salvarLimites(_: Estado, dados: FormData): Promise<Estado> {
   const s = await exigirCustos()
@@ -61,7 +84,7 @@ export async function salvarLimites(_: Estado, dados: FormData): Promise<Estado>
     p_atencao: padrao ? null : valores.atencao, p_alerta: padrao ? null : valores.alerta, p_critico: padrao ? null : valores.critico,
     p_cmv_atencao: padrao ? null : valores.cmv_atencao, p_cmv_critico: padrao ? null : valores.cmv_critico,
   })
-  if (error) return { erro: error.message.includes("Could not find") ? "Os limites de alerta ainda não estão ativos (migração 0026)." : traduzirErro(error) }
+  if (error) return { erro: error.message.includes("Could not find") ? "Os limites de alerta não estão disponíveis. Avise o administrador." : traduzirErro(error) }
   revalidatePath("/casa")
   revalidatePath("/alertas")
   revalidatePath("/inicio")

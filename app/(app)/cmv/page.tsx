@@ -1,12 +1,11 @@
 import type { Metadata } from "next"
 import { createClient } from "@/lib/supabase/server"
-import { exigirGerencia } from "@/lib/sessao"
+import { ehGestor, exigirGerencia } from "@/lib/sessao"
 import { PainelCmv, FILTROS_CMV, NOTAS_MEDIA, type BlocoItem, type CustoMedia, type ItemDesativado, type LinhaCmv, type ResultadoItem } from "@/components/painel-cmv"
 import { EstruturaCustos, type Estrutura } from "@/components/estrutura-custos"
-import { FormAcao, BotaoEnviar } from "@/components/form-acao"
-import { Entrada } from "@/components/campos"
+import Link from "next/link"
 import { AlternarItem, MoverItem, SecoesDoCardapio } from "@/components/acoes-item-cmv"
-import { definirMetaCmv, restaurarEstrutura, salvarEstrutura } from "./actions"
+import { restaurarEstrutura, salvarEstrutura } from "./actions"
 
 export const metadata: Metadata = { title: "CMV" }
 
@@ -59,18 +58,8 @@ export default async function Cmv({ searchParams }: { searchParams: Promise<{ si
   const moverItem = (itemId: string) => <MoverItem itemId={itemId} secao={secaoDoItem.get(itemId) ?? ""} />
   const botaoItem = (itemId: string, ativar: boolean) => <AlternarItem itemId={itemId} ativar={ativar} />
 
-  const formMeta = s.admin ? (
-    <details className="mt-1 text-sm print:hidden">
-      <summary className="cursor-pointer text-xs text-muted-foreground hover:underline">Alterar meta</summary>
-      <FormAcao acao={definirMetaCmv} limparAoSalvar={false} className="mt-2 gap-2">
-        <div className="flex items-center gap-2">
-          <Entrada name="meta" inputMode="decimal" defaultValue={String(meta).replace(".", ",")} aria-label="Meta de CMV (%)" className="h-9 w-20 text-right" />
-          <span className="text-muted-foreground">%</span>
-          <BotaoEnviar variant="outline" className="h-9 px-3">Salvar</BotaoEnviar>
-        </div>
-      </FormAcao>
-    </details>
-  ) : null
+  const formMeta = ehGestor(s)
+    ? <Link href="/casa#meta" className="mt-1 inline-block text-xs text-muted-foreground underline print:hidden">Mudar em Dados da casa</Link> : null
 
   return <SecoesDoCardapio secoes={listaSecoes}><PainelCmv linhas={linhas} filtro={filtro} media={media} meta={Number(meta)} metaDefinida={metaDefinida} casa={s.casa.nome} logo={s.casa.logo} formMeta={formMeta}
     desativados={desativados} botaoItem={botaoItem} blocos={blocos} agrupado={ver !== "lista"} moverItem={moverItem}

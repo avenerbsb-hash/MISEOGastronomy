@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { ehGestor, inicioDoPapel, obterSessao } from "@/lib/sessao"
@@ -9,6 +10,7 @@ import { Campo, Entrada, Selecao } from "@/components/campos"
 import { salvarCorte } from "../actions"
 import { cortesDaCasa, nomeCorte, qtd, type Corte } from "../comum"
 import { listarProteinas } from "@/lib/proteinas"
+import { FormPrato, type Prato } from "./form-prato"
 
 export const metadata: Metadata = { title: "Cortes porcionados" }
 
@@ -27,7 +29,8 @@ export default async function Cortes() {
   const { data: pratosDados } = await supabase.from("pratos_porcionados")
     .select("id, nome, executivo, ativo, pratos_porcionados_itens(corte_id, quantidade)")
     .eq("estabelecimento_id", s.casa.id).order("nome")
-  const pratos = (pratosDados ?? []) as { id: string; nome: string; executivo: boolean; ativo: boolean; pratos_porcionados_itens: { corte_id: string; quantidade: number }[] }[]
+  const pratos = (pratosDados ?? []) as Prato[]
+  const cortesAtivos = cortes.filter((c) => c.ativo)
   const corteId = new Map(cortes.map((c) => [c.id, c]))
   const nomeInsumo = new Map([...listaInsumos, ...extras].map((i) => [i.id, i.nome]))
 
@@ -111,18 +114,29 @@ export default async function Cortes() {
 
       <section className="grid gap-2">
         <h2 className="text-base font-semibold">Pratos e cortes que consomem</h2>
-        <p className="text-sm text-muted-foreground">Quanto de cada corte sai a cada prato vendido. Na próxima etapa, cada prato é ligado ao produto do Gibar para a baixa automática.</p>
+        <p className="text-sm text-muted-foreground">Quanto de cada corte sai a cada prato vendido. Prato com o mesmo nome do Gibar é ligado sozinho; os outros se ligam em <Link href="/porcionados/vendas" className="underline">Baixa pelas vendas</Link>.</p>
+        {cortesAtivos.length ? (
+          <details className="rounded-xl border p-3">
+            <summary className="min-h-8 cursor-pointer text-sm font-semibold">Novo prato</summary>
+            <div className="mt-3"><FormPrato key={pratos.length} cortes={cortesAtivos} /></div>
+          </details>
+        ) : <p className="text-sm text-muted-foreground">Cadastre um corte antes de montar pratos.</p>}
         {!pratos.length ? <p className="text-sm text-muted-foreground">Nenhum prato cadastrado nesta casa.</p> : (
           <ul className="divide-y rounded-xl border text-sm">
             {pratos.map((p) => (
-              <li key={p.id} className={cn("grid gap-0.5 px-3 py-2 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] sm:gap-3", !p.ativo && "text-muted-foreground")}>
-                <span className="font-medium">{p.nome}{p.executivo ? <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-normal">executivo</span> : null}</span>
+              <li key={p.id} className={cn("px-3 py-2", !p.ativo && "bg-muted/40 text-muted-foreground")}>
+               <details>
+                <summary className="grid min-h-10 cursor-pointer gap-0.5 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] sm:items-center sm:gap-3">
+                <span className="font-medium">{p.nome}{p.executivo ? <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-normal">executivo</span> : null}{p.ativo ? "" : " · inativo"}</span>
                 <span className="text-muted-foreground">
                   {p.pratos_porcionados_itens.map((i) => {
                     const c = corteId.get(i.corte_id)
                     return c ? `${c.controle === "porcao" ? `${numero(i.quantidade)} × ` : ""}${nomeCorte(c)}${c.controle === "porcao" ? "" : ` · ${qtd(i.quantidade, c.controle)}`}` : "corte"
-                  }).join(" + ")}
+                  }).join(" + ") || "sem cortes"}
                 </span>
+                </summary>
+                <div className="mt-3"><FormPrato prato={p} cortes={cortes.filter((c) => c.ativo || p.pratos_porcionados_itens.some((i) => i.corte_id === c.id))} /></div>
+               </details>
               </li>
             ))}
           </ul>

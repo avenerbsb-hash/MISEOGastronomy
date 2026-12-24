@@ -13,7 +13,7 @@ export default async function Conferencia({ searchParams }: { searchParams: Prom
   const aviso = await searchParams
   const supabase = await createClient()
   const { data, error } = await supabase.rpc("producoes_porcionados_resumo", { p_estab: s.casa.id, p_status: null, p_limite: 60 })
-  if (error) return <p className="text-sm text-muted-foreground">O módulo de porcionados ainda não está ativo nesta base (migração 0037).</p>
+  if (error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   const todas = (data ?? []) as Resumo[]
   const pendentes = todas.filter((p) => p.status === "aguardando")
   const devolvidas = todas.filter((p) => p.status === "reconferencia")

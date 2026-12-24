@@ -31,6 +31,10 @@ export function traduzirErro(e: unknown): string {
   if (/permission denied/i.test(msg)) return "Você não tem permissão para esta ação."
   if (/Invalid login credentials/i.test(msg)) return "E-mail ou senha incorretos."
   if (/Email not confirmed/i.test(msg)) return "Este e-mail ainda não foi confirmado."
+  if (/should be different from the old password/i.test(msg)) return "A nova senha precisa ser diferente da atual."
+  if (/password should|weak password/i.test(msg)) return "Senha fraca: use pelo menos 8 caracteres, misturando letras e números."
+  if (/reauthentication/i.test(msg)) return "Por segurança, saia, entre de novo e troque a senha em seguida."
+  if (/rate limit|only request this after/i.test(msg)) return "Muitos pedidos seguidos. Espere alguns minutos e tente de novo."
   if (/fetch failed|Failed to fetch|network/i.test(msg)) return "Sem conexão com o servidor. Verifique a internet e tente de novo."
 
   switch (err.code) {

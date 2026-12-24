@@ -61,7 +61,15 @@ export function ImportarNotas({ insumos: insumosIniciais, categorias, casa, tota
   const [pendente, iniciar] = useTransition()
   const porId = useMemo(() => new Map(insumos.map((i) => [i.id, i])), [insumos])
 
-  const paraImportar = useMemo(() => (leitura?.previas ?? []).filter((p) => !p.jaImportada), [leitura])
+  // notas de outro CNPJ ou não autorizadas só entram depois de confirmadas, uma a uma
+  const [confirmadas, setConfirmadas] = useState<Record<string, boolean>>({})
+  const comBloqueio = useMemo(() => (leitura?.previas ?? []).filter((p) => !p.jaImportada && p.bloqueios.length), [leitura])
+  const paraImportar = useMemo(() => (leitura?.previas ?? []).filter((p) => !p.jaImportada && (!p.bloqueios.length || confirmadas[p.nota.chave])), [leitura, confirmadas])
+  const avisosNotas = useMemo(() => {
+    const m = new Map<string, string[]>()
+    for (const p of (leitura?.previas ?? []).filter((x) => !x.jaImportada)) for (const a of p.avisos) m.set(a, [...(m.get(a) ?? []), p.nota.numero])
+    return [...m]
+  }, [leitura])
   const nomeFornecedor = useCallback((p: PreviaNota, e: EstadoNota) =>
     e.fornecedor === "novo"
       ? `${p.nota.emitente.fantasia || p.nota.emitente.nome} (novo)`
@@ -120,7 +128,7 @@ export function ImportarNotas({ insumos: insumosIniciais, categorias, casa, tota
         const novos: Record<string, EstadoNota> = {}
         for (const p of r.previas) novos[p.nota.chave] = { fornecedor: p.fornecedorSugerido?.id ?? "novo", vinculos: p.vinculos }
         setEstados(novos)
-        setDecisoes({}); setAlterar({})
+        setDecisoes({}); setAlterar({}); setConfirmadas({})
       } catch {
         setProgresso(null)
         setErro("Não foi possível ler as notas. Tente de novo.")
@@ -185,7 +193,7 @@ export function ImportarNotas({ insumos: insumosIniciais, categorias, casa, tota
           : r.tipo === "pesagem" ? { tipo: "pesagem", insumoId: r.insumoId }
           : { tipo: "conversao", insumoId: r.insumoId, quantidadePorUnidade: numeroDigitado(r.quantidade), unidade: r.unidade }
       }
-      escolhas[p.nota.chave] = { fornecedor: e.fornecedor, decisoes: decisoesNota }
+      escolhas[p.nota.chave] = { fornecedor: e.fornecedor, decisoes: decisoesNota, confirmada: !!confirmadas[p.nota.chave] }
     }
     const selecionados = arquivos.filter((a) => paraImportar.some((p) => p.arquivo === a.nome))
     iniciar(async () => {
@@ -334,6 +342,28 @@ export function ImportarNotas({ insumos: insumosIniciais, categorias, casa, tota
         </p>
       ))}
 
+      {comBloqueio.length ? (
+        <section className="grid gap-2 rounded-xl border border-alta/40 p-3 text-sm">
+          <h2 className="font-semibold text-alta">{comBloqueio.length} nota(s) com problema: ficam de fora</h2>
+          <ul className="divide-y">
+            {comBloqueio.map((p) => (
+              <li key={p.nota.chave} className="grid gap-1 py-2">
+                <span className="font-medium">NF {p.nota.numero} · {p.nota.emitente.fantasia || p.nota.emitente.nome} · {reais(p.nota.valorNota)}</span>
+                {p.bloqueios.map((b) => <span key={b}>{b}</span>)}
+                <label className="flex min-h-11 items-center gap-2">
+                  <input type="checkbox" className="size-5" checked={!!confirmadas[p.nota.chave]}
+                    onChange={(ev) => setConfirmadas((a) => ({ ...a, [p.nota.chave]: ev.target.checked }))} />
+                  Conferi: importar mesmo assim em {casa}
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {avisosNotas.map(([a, notas]) => (
+        <p key={a} className="rounded-md bg-aviso-fundo px-3 py-2 text-sm text-aviso">{a} <span className="opacity-80">(NF {notas.slice(0, 8).join(", ")}{notas.length > 8 ? ` e mais ${notas.length - 8}` : ""})</span></p>
+      ))}
+
       {leitura?.previas.length ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">
@@ -358,7 +388,7 @@ export function ImportarNotas({ insumos: insumosIniciais, categorias, casa, tota
       {leitura && modo === "definir" ? (
         aDefinir.length === 0 ? (
           <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">
-            {paraImportar.length ? "Todos os itens já são conhecidos. É só importar." : "Nenhuma nota nova para importar."}
+            {paraImportar.length ? "Todos os itens já são conhecidos. É só importar." : comBloqueio.length ? "Confirme acima as notas que quer importar." : "Nenhuma nota nova para importar."}
           </p>
         ) : (
           <ul className="grid gap-3">
@@ -399,9 +429,9 @@ export function ImportarNotas({ insumos: insumosIniciais, categorias, casa, tota
                 CNPJ {p.nota.emitente.documento} · para {p.nota.destinatario.nome ?? "—"} · arquivo {p.arquivo}
               </p>
               {p.jaImportada ? <p className="text-sm font-medium text-amber-700 dark:text-amber-400">Esta nota já foi importada nesta casa e será pulada.</p> : null}
-              {p.nota.autorizada === false ? <p className="text-sm font-medium text-destructive">Atenção: o XML indica que a nota não está autorizada pela SEFAZ.</p> : null}
+              {p.bloqueios.map((b) => <p key={b} className="text-sm font-medium text-destructive">{b}</p>)}
             </header>
-            {!p.jaImportada ? (
+            {!p.jaImportada && (!p.bloqueios.length || confirmadas[p.nota.chave]) ? (
               <>
                 <label className="grid gap-1 text-sm sm:max-w-md">
                   <span>Fornecedor</span>

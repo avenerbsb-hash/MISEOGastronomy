@@ -37,7 +37,7 @@ export async function criarCasa(_: Estado, dados: FormData): Promise<Estado> {
     p_nome: v.data.nome, p_marca: v.data.marca || null, p_cmv_alvo: v.data.meta, p_regra: v.data.regra,
     p_precos_de: v.data.precos_de || null, p_cardapio_de: v.data.cardapio_de || null,
   })
-  if (error) return { erro: naoMigrado(error.message) ? "O cadastro de casas ainda não está ativo (migração 0028)." : traduzirErro(error) }
+  if (error) return { erro: naoMigrado(error.message) ? "O cadastro de casas não está disponível. Avise o administrador." : traduzirErro(error) }
   ;(await cookies()).set(COOKIE_CASA, String(data), { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365 })
   revalidatePath("/", "layout")
   return { ok: `Casa "${v.data.nome}" criada e já escolhida no topo. Agora dê acesso às pessoas em Usuários e importe as notas em Compras.` }
@@ -79,7 +79,7 @@ export async function salvarParametros(_: Estado, dados: FormData): Promise<Esta
   if (!v.success) return { erro: v.error.issues[0].message }
   const supabase = await createClient()
   const { error } = await supabase.rpc("definir_parametros_casa", { p_estab: s.casa.id, p_cmv_alvo: v.data.meta, p_regra: v.data.regra })
-  if (error) return { erro: naoMigrado(error.message) ? "Esta opção ainda não está ativa (migração 0028)." : traduzirErro(error) }
+  if (error) return { erro: naoMigrado(error.message) ? "Esta opção ainda não está disponível. Avise o administrador." : traduzirErro(error) }
   revalidatePath("/", "layout")
   return { ok: "Meta e arredondamento salvos. CMV, alertas e preços sugeridos já usam os valores novos." }
 }

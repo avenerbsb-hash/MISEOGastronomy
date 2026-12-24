@@ -22,7 +22,7 @@ export default async function Recebimentos() {
     supabase.rpc("recebimentos_proteina_lista", { p_estab: s.casa.id, p_limite: 50 }),
     lerRascunho(s.casa.id, "recebimento"),
   ])
-  if (lista.error) return <p className="text-sm text-muted-foreground">O recebimento de proteínas ainda não está ativo nesta base (migração 0041).</p>
+  if (lista.error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   const linhas = (lista.data ?? []) as Linha[]
   return (
     <div className="mx-auto grid w-full max-w-xl gap-5">

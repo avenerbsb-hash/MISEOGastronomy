@@ -11,7 +11,7 @@ export default async function NovoLote() {
   const s = await exigirFuncao(["nutricao"])
   const supabase = await createClient()
   const { data, error } = await supabase.rpc("preparos_porcionados_lista", { p_estab: s.casa.id, p_so_ativos: true })
-  if (error) return <p className="text-sm text-muted-foreground">Os lotes de massas e recheios ainda não estão ativos nesta base (migração 0051).</p>
+  if (error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   const preparos = (data ?? []) as Preparo[]
   if (!preparos.length) {
     return (

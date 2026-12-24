@@ -22,7 +22,7 @@ export default async function BaixaPelasVendas() {
     supabase.rpc("produtos_venda_porcionados", { p_estab: s.casa.id, p_dias: 60 }),
     supabase.from("pratos_porcionados").select("id, nome").eq("estabelecimento_id", s.casa.id).eq("ativo", true).order("nome"),
   ])
-  if (sit.error) return <p className="text-sm text-muted-foreground">A baixa pelas vendas ainda não está ativa nesta base (migração 0038).</p>
+  if (sit.error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   const st = ((sit.data ?? []) as Situacao[])[0]
   const lista = (produtos.data ?? []) as Produto[]
   const pendentes = lista.filter((p) => !p.prato_id && !p.ignorar)

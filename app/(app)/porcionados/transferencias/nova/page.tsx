@@ -12,7 +12,7 @@ export default async function NovaTransferencia() {
   const [casas, estoque] = await Promise.all([
     supabase.rpc("casas_para_transferencia", { p_estab: s.casa.id }), supabase.rpc("estoque_porcoes", { p_estab: s.casa.id }),
   ])
-  if (casas.error || estoque.error) return <p className="text-sm text-muted-foreground">As transferências entre casas ainda não estão ativas nesta base (migração 0052).</p>
+  if (casas.error || estoque.error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   const disponiveis = ((estoque.data ?? []) as Disponivel[]).filter((c) => Number(c.quantidade) > 0)
   if (!disponiveis.length) {
     return (

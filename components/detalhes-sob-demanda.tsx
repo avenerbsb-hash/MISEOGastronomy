@@ -17,7 +17,7 @@ export function DetalhesSobDemanda({ resumo, aberto = false, className, conteudo
   }, [montado])
   return (
     <details className={className} open={aberto}>
-      <summary className="cursor-pointer text-muted-foreground hover:underline">{resumo}</summary>
+      <summary className="cursor-pointer py-3 text-muted-foreground hover:underline md:py-0">{resumo}</summary>
       <div ref={alvo} className="mt-1 min-h-8">{montado ? conteudo() : null}</div>
     </details>
   )

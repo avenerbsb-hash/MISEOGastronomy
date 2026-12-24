@@ -26,7 +26,7 @@ export default async function EstoquePorcoes() {
       : null,
     supabase.rpc("porcionados_situacao", { p_estab: s.casa.id }),
   ])
-  if (estoque.error) return <p className="text-sm text-muted-foreground">O módulo de porcionados ainda não está ativo nesta base (migração 0037).</p>
+  if (estoque.error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   const linhas = (estoque.data ?? []) as Linha[]
   const porCorte = new Map<string, Lote[]>()
   for (const l of (lotes.data ?? []) as Lote[]) porCorte.set(l.corte_id, [...(porCorte.get(l.corte_id) ?? []), l])

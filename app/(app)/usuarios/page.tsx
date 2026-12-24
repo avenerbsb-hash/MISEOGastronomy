@@ -6,7 +6,7 @@ import { dataHora } from "@/lib/formato"
 import { FormAcao, BotaoEnviar } from "@/components/form-acao"
 import { Campo, Entrada, Selecao } from "@/components/campos"
 import { cn } from "@/lib/utils"
-import { alternarUsuario, criarUsuario, salvarFuncoes, salvarNiveis } from "./actions"
+import { alternarUsuario, criarUsuario, pedirNovaSenha, salvarFuncoes, salvarNiveis } from "./actions"
 
 export const metadata: Metadata = { title: "Usuários" }
 
@@ -15,14 +15,15 @@ const NIVEIS = [
   { valor: 2, papel: "estoquista", nome: "2 · Estoque", descricao: "Contagem + pedido da semana e estoque (sem R$)." },
   { valor: 3, papel: "gerente", nome: "3 · Gerência", descricao: "Estoque + painel de CMV, preço das fichas e estoque mínimo." },
   { valor: 4, papel: "gestor", nome: "4 · Proprietário", descricao: "Tudo na casa." },
+  { valor: 5, papel: "producao", nome: "Produção", descricao: "Bartender e cozinheiro: fichas e preparos, sem nenhum valor em R$. Não inclui estoque." },
 ] as const
-const NIVEL_DO_PAPEL: Record<string, number> = { contagem: 1, estoquista: 2, gerente: 3, gestor: 4 }
+const NIVEL_DO_PAPEL: Record<string, number> = { contagem: 1, estoquista: 2, gerente: 3, gestor: 4, producao: 5 }
 // Funções por setor (0037): não incluem umas às outras e somam-se ao nível
 const FUNCOES_SETOR = [
   { valor: "acougue", nome: "Açougue", descricao: "Registra o beneficiamento. Vê só as próprias produções." },
   { valor: "nutricao", nome: "Nutrição", descricao: "Confere a produção, vê o estoque de porções e as aparas." },
   { valor: "cozinha", nome: "Cozinha", descricao: "Vê as porções disponíveis para o serviço." },
-  { valor: "inventario", nome: "Inventário", descricao: "Contagem cega (próxima etapa)." },
+  { valor: "inventario", nome: "Inventário", descricao: "Conta as porções sem ver o saldo esperado." },
 ] as const
 
 type Usuario = {
@@ -49,10 +50,10 @@ export default async function Usuarios() {
     <div className="grid gap-5">
       <div>
         <h1 className="text-xl font-semibold">Usuários</h1>
-        <p className="text-sm text-muted-foreground">Crie logins e defina o nível de acesso de cada pessoa em cada casa. Cada nível inclui o anterior.</p>
+        <p className="text-sm text-muted-foreground">Crie logins e defina o nível de acesso de cada pessoa em cada casa. Do 1 ao 4, cada nível inclui o anterior.</p>
       </div>
 
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         {NIVEIS.map((n) => (
           <li key={n.valor} className="rounded-xl border px-3 py-2.5">
             <div className="font-semibold">{n.nome}</div>
@@ -126,7 +127,7 @@ export default async function Usuarios() {
 
       <section className="grid gap-2">
         <h2 className="text-base font-semibold">Usuários cadastrados</h2>
-        {error ? <p className="text-sm text-muted-foreground">A lista de usuários depende da migração 0022.</p> : (
+        {error ? <p className="text-sm text-muted-foreground">Não foi possível carregar os usuários agora. Atualize a página; se continuar, avise o suporte.</p> : (
           <ul className="divide-y rounded-xl border">
             {usuarios.map((u) => {
               const nivelEm = new Map(u.acessos.map((a) => [a.estab, NIVEL_DO_PAPEL[a.papel] ?? 0]))
@@ -138,9 +139,16 @@ export default async function Usuarios() {
                       <div className="truncate text-xs text-muted-foreground">{u.email ?? "—"} · último acesso {u.ultimo_acesso ? dataHora(u.ultimo_acesso) : "nunca"}</div>
                     </div>
                     {!u.admin && u.user_id !== s.userId ? (
-                      <FormAcao acao={alternarUsuario.bind(null, u.user_id, u.nome, !u.ativo)} className="gap-1">
-                        <BotaoEnviar variant="ghost" className="h-10 px-3 text-xs" enviando="…">{u.ativo ? "Desativar" : "Ativar"}</BotaoEnviar>
-                      </FormAcao>
+                      <div className="flex flex-wrap items-start gap-1">
+                        {u.ativo ? (
+                          <FormAcao acao={pedirNovaSenha.bind(null, u.user_id)} className="gap-1">
+                            <BotaoEnviar variant="ghost" className="h-10 px-3 text-xs" enviando="…">Pedir nova senha no próximo acesso</BotaoEnviar>
+                          </FormAcao>
+                        ) : null}
+                        <FormAcao acao={alternarUsuario.bind(null, u.user_id, u.nome, !u.ativo)} className="gap-1">
+                          <BotaoEnviar variant="ghost" className="h-10 px-3 text-xs" enviando="…">{u.ativo ? "Desativar" : "Ativar"}</BotaoEnviar>
+                        </FormAcao>
+                      </div>
                     ) : null}
                   </div>
                   {u.admin ? <p className="text-xs text-muted-foreground">Administrador: acesso completo a todas as casas.</p> : (

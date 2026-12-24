@@ -61,8 +61,8 @@ select pg_temp.ok('antes: sem login listava as casas', pg_temp.como('anon', '', 
 \ir ../supabase/migrations/0048_funcoes_so_com_login.sql
 
 -- sem login
-select pg_temp.ok('sem login só sobram as 5 exceções', pg_temp.abertas('anon') =
-  'casas_integracao_vendas clima_jf_casa importar_vendas_integracao receber_clima_jf registrar_sincronizacao_vendas', pg_temp.abertas('anon'));
+select pg_temp.ok('sem login só sobram as 6 exceções', pg_temp.abertas('anon') =
+  'casas_integracao_vendas clima_jf_casa importar_vendas_integracao ligar_loja_gibar receber_clima_jf registrar_sincronizacao_vendas', pg_temp.abertas('anon'));
 select pg_temp.ok('sem login não lista casas',
   pg_temp.como('anon', '', 'select * from listar_casas_admin()') = '42501 permission denied for function listar_casas_admin');
 create temporary table _acesso as select * from acessos_estabelecimento;

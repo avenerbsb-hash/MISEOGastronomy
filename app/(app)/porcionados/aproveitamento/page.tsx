@@ -45,7 +45,7 @@ export default async function Aproveitamento({ searchParams }: { searchParams: P
     const falta = [ben.error, per.error].some((e) => e?.code === "PGRST202" || e?.code === "42883")
     return (
       <p className="text-sm text-muted-foreground">
-        {falta ? "O painel de aproveitamento ainda não está ativo nesta base (migração 0050)." : "Não foi possível carregar o aproveitamento. Verifique o período e tente de novo."}
+        {falta ? "Não foi possível carregar o aproveitamento. Recarregue a página; se continuar, avise o administrador." : "Não foi possível carregar o aproveitamento. Verifique o período e tente de novo."}
       </p>
     )
   }

@@ -176,6 +176,25 @@ export async function lerPlanilhaVendas(arquivo: ArrayBuffer, periodo?: { inicio
   return { linhas, lojas: [...lojas].sort(), formato }
 }
 
+// Loja do GIBAR de uma casa: pelo código guardado; sem código, pelo nome, e só se uma única loja
+// combina com a casa e essa loja não combina com nenhuma outra casa
+export function lojaDaCasa<L extends { id: string; nome: string }>(
+  casa: { id: string; nome: string; loja_gibar?: string | null }, lojas: L[], casas: { id: string; nome: string; loja_gibar?: string | null }[],
+): { loja?: L; erro?: string } {
+  if (casa.loja_gibar) {
+    const loja = lojas.find((l) => l.id === casa.loja_gibar)
+    return loja ? { loja } : { erro: `A loja ${casa.loja_gibar} não apareceu no GIBAR. Confira o código em Dados da casa.` }
+  }
+  const livres = lojas.filter((l) => !casas.some((c) => c.loja_gibar === l.id))
+  const parecidas = livres.filter((l) => lojaEhDaCasa(l.nome, casa.nome))
+  if (!parecidas.length) return {}
+  const outras = casas.filter((c) => c.id !== casa.id && !c.loja_gibar && lojaEhDaCasa(parecidas[0].nome, c.nome))
+  if (parecidas.length > 1 || outras.length) {
+    return { erro: `Não sei qual loja do GIBAR é esta casa (${parecidas.map((l) => `${l.nome}: ${l.id}`).join(", ")}). Grave o código em Dados da casa.` }
+  }
+  return { loja: parecidas[0] }
+}
+
 // Lojas da planilha que são a casa escolhida: "MERCEARIA" ↔ "Mercearia Original", "ALMA BOUTIQUE" ↔ "Alma"
 export function lojaEhDaCasa(loja: string, casa: string): boolean {
   const ignorar = new Set(["bar", "restaurante", "e", "de", "do", "da", "the"])

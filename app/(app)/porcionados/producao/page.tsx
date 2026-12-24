@@ -20,7 +20,7 @@ export default async function ProducaoAcougue({ searchParams }: { searchParams: 
     lerRascunho(s.casa.id, "producao"),
     lerRascunho(s.casa.id, "beneficiamento"),
   ])
-  if (resumo.error) return <p className="text-sm text-muted-foreground">O módulo de porcionados ainda não está ativo nesta base (migração 0037).</p>
+  if (resumo.error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   // só as próprias (quem também é da nutrição vê as da casa toda na Conferência)
   const minhas = ((resumo.data ?? []) as Resumo[]).filter((p) => p.produzido_por === s.userId)
   const corrigir = minhas.filter((p) => p.status === "reconferencia")

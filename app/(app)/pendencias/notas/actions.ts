@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server"
 import { exigirCustos } from "@/lib/sessao"
 import { traduzirErro } from "@/lib/erros"
 import { lerNfe, type Nota } from "@/lib/nfe"
+import { limparDocumento as digitos } from "@/lib/cnpj"
+import { conferirNota } from "@/lib/conferir-nota"
 import type { Dimensao } from "@/lib/formato"
 import {
   CASA_DEMO, chaveDescricao, ehBonificacao, type Arquivo, type Decisao, type EscolhaNota, type PreviaNota,
@@ -19,7 +21,13 @@ const LIMITE_TAMANHO = 2_000_000
 const DIM_UNIDADE: Record<string, Dimensao> = { mg: "massa", g: "massa", kg: "massa", ml: "volume", l: "volume", un: "contagem" }
 
 const loteDaNota = (chave: string) => `nfe-${chave}`
-const digitos = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "")
+
+// Nome e CNPJ da casa, para conferir o destinatário da nota
+async function dadosDaCasa(supabase: Supabase, casa: { id: string; nome: string }) {
+  const { data, error } = await supabase.from("estabelecimentos").select("cnpj").eq("id", casa.id).maybeSingle()
+  if (error) throw new Error("Não foi possível conferir o CNPJ da casa.")
+  return { nome: casa.nome, cnpj: (data?.cnpj as string | null) ?? null }
+}
 
 // "JR DISTRIBUIDORA DE CARNES LTDA" e "JR Distribuidora de Carnes" ficam iguais
 function normalizar(s: string): string {
@@ -111,6 +119,7 @@ export async function lerNotas(arquivos: Arquivo[]): Promise<ResultadoLeitura> {
   const { data: forn } = await supabase.from("fornecedores").select("id, nome, documento").eq("ativo", true).order("nome")
   const fornecedores = (forn ?? []) as Fornecedor[]
 
+  const casa = await dadosDaCasa(supabase, s.casa)
   const previas: PreviaNota[] = []
   for (const { arquivo, nota } of notas) {
     const sugerido = sugerirFornecedor(nota, fornecedores)
@@ -119,6 +128,7 @@ export async function lerNotas(arquivos: Arquivo[]): Promise<ResultadoLeitura> {
       arquivo,
       nota,
       jaImportada: situacao.feitas.has(s.casa.id) && !situacao.incompletas.has(s.casa.id),
+      ...conferirNota(nota, casa),
       fornecedorSugerido: sugerido,
       vinculos: await buscarVinculos(supabase, sugerido?.id ?? null, nota.itens.map((i) => i.descricao)),
     })
@@ -169,12 +179,16 @@ export async function importarNotas(
     ? [...new Set([s.casa.id, ...s.casas.filter((c) => (c.papel === "admin" || c.papel === "gestor") && c.nome !== CASA_DEMO).map((c) => c.id)])]
     : [s.casa.id]
 
+  const casa = await dadosDaCasa(supabase, s.casa)
+
   for (const { arquivo, nota } of notas) {
     const registrar = (ok: boolean, mensagem: string, fornecedor = nota.emitente.fantasia || nota.emitente.nome) =>
       resultado.notas.push({ arquivo, numero: nota.numero, fornecedor, ok, mensagem })
     try {
       const escolha = escolhas[nota.chave]
       if (!escolha) { registrar(false, "Nota não conferida."); continue }
+      const { bloqueios } = conferirNota(nota, casa)
+      if (bloqueios.length && !escolha.confirmada) { registrar(false, `Não importada. ${bloqueios.join(" ")}`); continue }
       const situacao = await casasComNota(supabase, nota.chave)
       // casas que ainda não têm as linhas da nota (as incompletas já têm: só falta lançar o preço)
       const casasDaNota = casasAlvo.filter((c) => !situacao.feitas.has(c))
@@ -245,6 +259,7 @@ export async function importarNotas(
           .filter(({ decisao }) => estab === s.casa.id || decisao?.tipo === "conversao")
           .map(({ item, decisao }) => ({
             lote_importacao: loteDaNota(nota.chave),
+            item_nota: item.n,
             estabelecimento_id: estab,
             fornecedor_id: fornecedor.id,
             data_compra: nota.dataEmissao,
@@ -264,7 +279,7 @@ export async function importarNotas(
       )
       if (linhas.length) {
         const { error: eLinhas } = await supabase.from("itens_importacao").insert(linhas)
-        if (eLinhas) throw new Error(traduzirErro(eLinhas))
+        if (eLinhas) throw new Error(eLinhas.code === "23505" ? "Esta nota já está sendo importada em outra tela. Atualize e confira." : traduzirErro(eLinhas))
       }
 
       // Itens com conversão viram preço validado (função do banco). Também conclui as linhas que ficaram

@@ -15,6 +15,15 @@ function paginaErro(titulo: string, detalhe: string) {
   return new NextResponse(html, { status: 500, headers: { "content-type": "text/html; charset=utf-8" } })
 }
 
+function paginaForaDoAr() {
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MISEO · sem conexão</title></head>
+<body style="font:16px/1.5 'Segoe UI',system-ui,sans-serif;max-width:560px;margin:10vh auto;padding:0 16px;color:#0B1B32">
+<h1 style="font-size:20px">O MISEO está sem conexão com o banco</h1><p>Seus dados não foram perdidos. Espere um minuto e tente de novo.</p>
+<p><a href="" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#0B1B32;color:#fff;text-decoration:none">Tentar de novo</a></p>
+</body></html>`
+  return new NextResponse(html, { status: 503, headers: { "content-type": "text/html; charset=utf-8", "retry-after": "60" } })
+}
+
 // Renova a sessão do Supabase a cada requisição e manda para /login quem não entrou
 export async function middleware(request: NextRequest) {
   // rotas agendadas (Vercel Cron): sem sessão; a própria rota confere a CRON_SECRET
@@ -51,10 +60,14 @@ export async function middleware(request: NextRequest) {
     })
 
     // renova a sessão quando precisa e confere o token pela assinatura
-    const { data } = await supabase.auth.getClaims()
+    const { data, error } = await supabase.auth.getClaims()
+    // servidor de login fora do ar não é "não entrou": avisa em vez de mandar para o login
+    if (error?.name === "AuthRetryableFetchError") return paginaForaDoAr()
     const user = data?.claims?.sub
 
     const publica = request.nextUrl.pathname.startsWith("/login")
+    // link do e-mail de recuperação: funciona com ou sem alguém logado
+    if (request.nextUrl.pathname === "/login/confirmar") return response
     // documentos legais: abertos para todos, sem redirecionar
     if (/^\/(termos|privacidade)(\/|$)/.test(request.nextUrl.pathname)) return response
     if (!user && !publica) {

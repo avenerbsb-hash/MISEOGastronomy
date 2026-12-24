@@ -49,7 +49,7 @@ export default async function PesquisaClima() {
         <p className="text-sm text-muted-foreground">Só administradores veem esta página. As respostas não trazem nome nem data.</p>
       </div>
 
-      {error ? <p className="rounded-lg bg-alta-fundo px-3 py-2 text-sm text-alta">Não foi possível abrir o painel. Se for o primeiro acesso, falta aplicar a migração 0047.</p> : (
+      {error ? <p className="rounded-lg bg-alta-fundo px-3 py-2 text-sm text-alta">Não foi possível abrir o painel. Recarregue a página.</p> : (
         <>
           <section className="grid gap-3">
             <div className="flex flex-wrap items-end justify-between gap-3">

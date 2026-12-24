@@ -28,11 +28,18 @@ export function EstruturaCustos({ e, salvar, restaurar }: { e: Estrutura; salvar
     </label>
   )
   return (
+    <div className="grid gap-2">
+    {e.personalizada ? null : (
+      <p role="status" className="rounded-xl border border-aviso/40 bg-aviso-fundo px-4 py-3 text-sm text-aviso print:hidden">
+        <b>Usando o padrão do grupo ({percentual(e.total_pct)} de deduções).</b> O resultado na ponta é uma estimativa até você confirmar os
+        percentuais desta casa: abra o quadro abaixo, confira e salve.
+      </p>
+    )}
     <details className="rounded-xl border px-4 py-3">
       <summary className="cursor-pointer text-sm font-medium">
         Estrutura de custos & taxas
         <span className="ml-2 font-normal text-muted-foreground">
-          total de deduções {percentual(e.total_pct)}{e.personalizada ? "" : " (padrão da planilha)"}
+          total de deduções {percentual(e.total_pct)}{e.personalizada ? "" : " (padrão, a confirmar)"}
         </span>
       </summary>
       <FormAcao acao={salvar} limparAoSalvar={false} className="mt-3 gap-4 sm:grid-cols-2">
@@ -49,7 +56,7 @@ export function EstruturaCustos({ e, salvar, restaurar }: { e: Estrutura; salvar
           </div>
         </fieldset>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <BotaoEnviar>Salvar estrutura</BotaoEnviar>
+          <BotaoEnviar>{e.personalizada ? "Salvar estrutura" : "Confirmar estes percentuais"}</BotaoEnviar>
           <span className="text-xs text-muted-foreground">
             Preço ideal = custo ÷ (1 − total de deduções): é o preço em que sobra exatamente o investimento / lucro.
           </span>
@@ -61,5 +68,6 @@ export function EstruturaCustos({ e, salvar, restaurar }: { e: Estrutura; salvar
         </FormAcao>
       ) : null}
     </details>
+    </div>
   )
 }

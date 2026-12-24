@@ -72,7 +72,7 @@ async function enviarFotosDoForm(casa: string, producao: string, dados: FormData
     if (f.size > LIMITE_FOTO) return `${f.name}: a foto deve ter até 5 MB.`
     const caminho = `${casa}/${producao}/${Date.now()}-${i}.${ext}`
     const { error } = await supabase.storage.from("porcionados").upload(caminho, f, { contentType: f.type, upsert: false })
-    if (error) return error.message.includes("Bucket not found") ? "O armazenamento de fotos ainda não está ativo (migração 0037)." : `Não foi possível enviar a foto: ${error.message}`
+    if (error) return error.message.includes("Bucket not found") ? "O armazenamento de fotos não está disponível. Avise o administrador." : `Não foi possível enviar a foto: ${error.message}`
     const r = await supabase.rpc("registrar_foto_porcionados", { p_producao: producao, p_caminho: caminho })
     if (r.error) return traduzirErro(r.error)
   }
@@ -292,6 +292,51 @@ export async function vincularVenda(chave: string, _: Estado, dados: FormData): 
   return { ok: v === "ignorar" ? "Marcado como sem proteína." : v ? "Ligado." : "Ligação desfeita." }
 }
 
+// Proprietário: aceita a diferença do inventário e o saldo passa a ser o contado (0057)
+export async function aceitarDiferenca(inventario: string, _: Estado, dados: FormData): Promise<Estado> {
+  const s = await obterSessao()
+  if (!s.casa || !ehGestor(s)) return { erro: "Só o administrador ou o proprietário aceita a diferença." }
+  const cortes = dados.getAll("corte").map(String).filter((c) => new RegExp(`^${UUID}$`).test(c))
+  if (!cortes.length) return { erro: "Marque pelo menos um corte." }
+  const motivo = opcional(dados.get("motivo"))
+  if (!motivo || motivo.length < 3) return { erro: "Explique o que houve." }
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("aceitar_diferenca_inventario", { p_inventario: inventario, p_cortes: cortes, p_motivo: motivo })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  return { ok: Number(data) === 1 ? "Diferença aceita. Saldo acertado." : `${Number(data)} diferenças aceitas. Saldo acertado.` }
+}
+
+// Proprietário: prato vendido e quanto sai de cada corte (corte_<n> e qtd_<n>)
+export async function salvarPrato(_: Estado, dados: FormData): Promise<Estado> {
+  const s = await obterSessao()
+  if (!s.casa || !ehGestor(s)) return { erro: "Só o administrador ou o proprietário monta os pratos." }
+  const nome = opcional(dados.get("nome"))
+  if (!nome || nome.length < 2) return { erro: "Informe o nome do prato, igual ao do Gibar." }
+  const linhas = [...dados.keys()].filter((k) => /^corte_\d+$/.test(k)).map((k) => ({ corte: String(dados.get(k) ?? ""), valor: dados.get(k.replace("corte_", "qtd_")) }))
+    .filter((l) => l.corte || opcional(l.valor))
+  if (!linhas.length) return { erro: "Escolha pelo menos um corte." }
+  if (linhas.some((l) => !new RegExp(`^${UUID}$`).test(l.corte))) return { erro: "Há uma quantidade sem corte escolhido." }
+  if (new Set(linhas.map((l) => l.corte)).size !== linhas.length) return { erro: "O mesmo corte aparece duas vezes. Junte em uma linha só." }
+  const tipo = await controles(linhas.map((l) => l.corte))
+  const itens: { corte_id: string; quantidade: number }[] = []
+  for (const l of linhas) {
+    const quantidade = lerQtd(l.valor, tipo.get(l.corte))
+    if (!quantidade || Number.isNaN(quantidade)) {
+      return { erro: tipo.get(l.corte) === "peso" ? "Quantidade a peso: use kg (ex.: 0,4)." : "Quantidade em porções ou unidades: use números inteiros (ex.: 2)." }
+    }
+    itens.push({ corte_id: l.corte, quantidade })
+  }
+  const id = opcional(dados.get("id"))
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("salvar_prato_porcionados", {
+    p_id: id ?? null, p_estab: s.casa.id, p_nome: nome, p_executivo: dados.get("executivo") === "on", p_itens: itens, p_ativo: dados.get("ativo") !== "nao",
+  })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/porcionados", "layout")
+  return { ok: id ? "Prato atualizado. A baixa das vendas já usa a nova composição." : "Prato cadastrado." }
+}
+
 // Nutrição: saída extraordinária (a cozinha não registra: as vendas do Gibar baixam sozinhas)
 export async function registrarSaida(_: Estado, dados: FormData): Promise<Estado> {
   const s = await exigirFuncao(["nutricao"])
@@ -308,6 +353,7 @@ export async function registrarSaida(_: Estado, dados: FormData): Promise<Estado
   const supabase = await createClient()
   const { error } = await supabase.rpc("registrar_saida_porcionados", {
     p_estab: s.casa.id, p_corte: corte, p_quantidade: quantidade, p_motivo: motivo, p_observacao: observacao,
+    p_confirmar: dados.get("confirmar") === "on",
   })
   if (error) return { erro: traduzirErro(error) }
   revalidatePath("/porcionados", "layout")

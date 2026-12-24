@@ -51,6 +51,12 @@ $P -d aceite -f testes/131_lotes_de_preparo.sql 2>&1 | filtro
 $P -d aceite -f testes/132_transferencias_porcoes.sql 2>&1 | filtro
 $P -d aceite -f testes/133_fichas_ocultas.sql 2>&1 | filtro
 $P -d aceite -f testes/134_queda_de_preco.sql 2>&1 | filtro
+$P -d aceite -f testes/135_acessos.sql 2>&1 | filtro
+$P -d aceite -f testes/136_pedido_e_recebimento.sql 2>&1 | filtro
+$P -d aceite -f testes/137_acerto_inventario.sql 2>&1 | filtro
+$P -d aceite -f testes/138_compras_confiaveis.sql 2>&1 | filtro
+$P -d aceite -f testes/139_vendas_e_altas.sql 2>&1 | filtro
+$P -d aceite -f testes/140_grupo.sql 2>&1 | filtro
 $P -d aceite -f testes/121_funcoes_so_com_login.sql 2>&1 | filtro
 $P -d seed -f supabase/seed/01_insumos_giuli.sql 2>&1 | filtro
 $P -d seed -f testes/20_seed_giuli.sql 2>&1 | filtro

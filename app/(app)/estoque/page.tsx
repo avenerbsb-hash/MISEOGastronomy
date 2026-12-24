@@ -5,8 +5,8 @@ import { createClient } from "@/lib/supabase/server"
 import { exigirCasa, podeVerCustos } from "@/lib/sessao"
 import { dataCurta, dataHora, numero, reais } from "@/lib/formato"
 import { CopiarPedido } from "@/components/copiar-pedido"
-import { BotaoEmitirPedido } from "@/components/botao-emitir-pedido"
-import { marcarPedidoEmitido } from "./actions"
+import { BotaoEnviar, FormAcao } from "@/components/form-acao"
+import { emitirPedido } from "./actions"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { LogoCasa } from "@/components/logo-casa"
@@ -16,7 +16,10 @@ export const metadata: Metadata = { title: "Estoque" }
 type Linha = {
   insumo_id: string; insumo: string; grupo: string; unidade_compra: string; conteudo: number | null; estoque_minimo: number
   deposito: number | null; bar: number | null; atual: number | null; data_contagem: string | null; pedir: number; valor_estimado: number | null
+  contado: boolean; pack: number; caixas: number | null; falta: number; recebido: number; a_caminho: number
 }
+type Pedido = { pedido_id: string; criado_em: string; responsavel: string; situacao: string; itens: number; itens_recebidos: number; atrasado: boolean }
+const SITUACAO: Record<string, string> = { enviado: "a caminho", recebido: "recebido", encerrado: "encerrado", cancelado: "cancelado" }
 type Melhor = { insumo_id: string; fornecedor: string; compras: number; fornecedores: number; preco_unidade_compra: number | null; economia_pct: number | null }
 
 const COMPRAS_RANKING = 10
@@ -31,20 +34,19 @@ export default async function PedidoSemana({ searchParams }: { searchParams: Pro
   const todos = ver === "todos"
   const porFornecedor = agrupar === "fornecedor"
   const supabase = await createClient()
-  const [pedido, ranking, contagens, situacaoR] = await Promise.all([
-    supabase.rpc("pedido_semanal", { p_estab: s.casa.id }),
+  const [pedido, ranking, contagens, pedidosR] = await Promise.all([
+    supabase.rpc("pedido_atual", { p_estab: s.casa.id }),
     // melhor fornecedor (0020); sem a migração, a coluna fica vazia
     supabase.rpc("melhores_fornecedores_estoque", { p_estab: s.casa.id, p_compras: COMPRAS_RANKING }),
     // última contagem com responsável e hora (0023)
     supabase.rpc("ultimas_contagens", { p_estab: s.casa.id, p_limite: 1 }),
-    // pedido pendente ou emitido (0027)
-    supabase.rpc("situacao_pedido_estoque", { p_estab: s.casa.id }),
+    // pedidos emitidos e o andamento (0056)
+    supabase.rpc("pedidos_da_casa", { p_estab: s.casa.id, p_limite: 6 }),
   ])
-  const situacao = situacaoR.error ? null
-    : ((situacaoR.data ?? []) as { contagem_id: string; emitido_em: string | null; emitido_por: string | null }[])[0] ?? null
-  const emitido = !!situacao?.emitido_em
-  if (pedido.error) return <p className="text-sm text-muted-foreground">O controle de estoque ainda não está ativo nesta base (migração 0019).</p>
+  if (pedido.error) throw new Error("Não foi possível montar o pedido.")
   const linhas = (pedido.data ?? []) as Linha[]
+  const pedidos = (pedidosR.data ?? []) as Pedido[]
+  const faltaContar = linhas.filter((l) => !l.contado && Number(l.estoque_minimo) > 0)
   const melhor = new Map(((ranking.data ?? []) as Melhor[]).map((m) => [m.insumo_id, m]))
   const aPedir = linhas.filter((l) => Number(l.pedir) > 0)
   const visiveis = todos ? linhas : aPedir
@@ -57,6 +59,8 @@ export default async function PedidoSemana({ searchParams }: { searchParams: Pro
   // "17/10/2026 às 14:32 · por Éder" (sem a migração 0023: só a data)
   const textoUltima = ult ? `${dataHora(ult.feita_em).replace(", ", " às ")} · por ${ult.responsavel}` : ultima ? dataCurta(ultima) : null
   const hoje = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date())
+  // "2 caixas (48 unidade)" ou "4 garrafa"
+  const quanto = (l: Linha) => (l.caixas ? `${l.caixas} ${l.caixas === 1 ? "caixa" : "caixas"} (${numero(l.pedir)} ${l.unidade_compra})` : `${numero(l.pedir)} ${l.unidade_compra}`)
   const texto = [
     `*Pedido de compra · ${s.casa.nome}* · ${hoje}`,
     ...(textoUltima ? [`Última contagem: ${textoUltima}`] : []),
@@ -65,7 +69,7 @@ export default async function PedidoSemana({ searchParams }: { searchParams: Pro
       `*${porFornecedor ? g : g.split(" › ").at(-1)}*`,
       ...aPedir.filter((l) => grupoDe(l) === g).map((l) => {
         const m = melhor.get(l.insumo_id)
-        return `- ${numero(l.pedir)} ${l.unidade_compra} · ${l.insumo}${!porFornecedor && m ? ` (melhor: ${m.fornecedor})` : ""}`
+        return `- ${quanto(l)} · ${l.insumo}${!porFornecedor && m ? ` (melhor: ${m.fornecedor})` : ""}`
       }),
     ]),
   ].join("\n")
@@ -88,8 +92,12 @@ export default async function PedidoSemana({ searchParams }: { searchParams: Pro
     )
   }
 
-  // vermelho enquanto o pedido não foi emitido; verde depois de emitir o PDF
-  const pilula = (n: number) => cn("rounded-full px-2 py-0.5 font-semibold tabular-nums", n <= 0 ? "bg-neutro-fundo text-neutro" : emitido ? "bg-queda-fundo text-queda" : "bg-alta-fundo text-alta")
+  // âmbar = falta fazer (vermelho fica só para problema)
+  const pilula = (n: number) => cn("rounded-full px-2 py-0.5 font-semibold tabular-nums", n <= 0 ? "bg-neutro-fundo text-neutro" : "bg-aviso-fundo text-aviso")
+  const andamento = (l: Linha) => [
+    Number(l.recebido) > 0 ? `+${numero(l.recebido)} recebido` : null,
+    Number(l.a_caminho) > 0 ? `+${numero(l.a_caminho)} a caminho` : null,
+  ].filter(Boolean).join(" · ")
 
   return (
     <div className="grid gap-3 print:gap-2 print:text-[10.5px]">
@@ -111,35 +119,56 @@ export default async function PedidoSemana({ searchParams }: { searchParams: Pro
         </p>
       </header>
 
-      {situacao && aPedir.length ? (
-        <p role="status" className={cn("flex flex-wrap items-center gap-x-2 rounded-lg px-3 py-2 text-sm print:hidden", emitido ? "bg-queda-fundo text-queda" : "bg-alta-fundo text-alta")}>
-          <b>{emitido ? "Pedido emitido" : "Pedido pendente"}</b>
-          <span>
-            {emitido
-              ? `PDF emitido em ${dataHora(situacao.emitido_em).replace(", ", " às ")} por ${situacao.emitido_por} · enviado aos fornecedores`
-              : "Contagem finalizada e pedido ainda não emitido. Confira e clique em Emitir PDF para enviar aos fornecedores."}
-          </span>
+      {aPedir.length ? (
+        <p role="status" className="rounded-lg bg-aviso-fundo px-3 py-2 text-sm text-aviso print:hidden">
+          <b>Pedido pendente.</b> Confira os itens e toque em Emitir pedido. O que for emitido sai desta lista até chegar.
         </p>
+      ) : null}
+      {pedidos.length ? (
+        <section className="grid gap-1 print:hidden">
+          <h2 className="text-sm font-semibold">Pedidos emitidos</h2>
+          <ul className="divide-y rounded-xl border text-sm">
+            {pedidos.map((p) => (
+              <li key={p.pedido_id}>
+                <Link href={`/estoque/pedidos/${p.pedido_id}`} className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 hover:bg-muted">
+                  <span>{dataHora(p.criado_em).replace(", ", " às ")} · {p.responsavel}</span>
+                  <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                    {p.itens_recebidos} de {p.itens} recebidos
+                    <span className={cn("rounded-full px-2 py-0.5 font-semibold", p.atrasado ? "bg-alta-fundo text-alta" : p.situacao === "enviado" ? "bg-aviso-fundo text-aviso" : p.situacao === "recebido" ? "bg-queda-fundo text-queda" : "bg-neutro-fundo text-neutro")}>
+                      {p.atrasado ? "sem recebimento há mais de 10 dias" : SITUACAO[p.situacao]}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {faltaContar.length ? (
+        <details className="rounded-lg border px-3 py-2 text-sm print:hidden">
+          <summary className="min-h-8 cursor-pointer"><b>Falta contar {faltaContar.length} {faltaContar.length === 1 ? "item" : "itens"}</b> <span className="text-muted-foreground">(fora do pedido e do valor até a primeira contagem)</span></summary>
+          <p className="mt-1 text-muted-foreground">{faltaContar.map((l) => l.insumo).join(", ")}</p>
+        </details>
       ) : null}
       {contagem === "ok" ? (
         <p role="status" className="rounded-lg bg-queda-fundo px-3 py-2 text-sm text-queda print:hidden">Contagem salva. O pedido abaixo já usa os números novos.</p>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div className="text-sm">
-          <b className={cn("text-lg tabular-nums", aPedir.length && !emitido ? "text-alta" : "text-queda")}>{aPedir.length}</b>{" "}
+          <b className={cn("text-lg tabular-nums", aPedir.length ? "text-aviso" : "text-queda")}>{aPedir.length}</b>{" "}
           {aPedir.length === 1 ? "item para pedir" : "itens para pedir"}
           {custos && aPedir.length ? (
             <> · estimado <b className="tabular-nums">{reais(total)}</b>{semValor ? <span className="text-muted-foreground"> (+{semValor} sem preço)</span> : null}</>
           ) : null}
           <div className="text-xs text-muted-foreground">
-            Pedir = estoque mínimo − última contagem (depósito + bar){textoUltima ? <> · última contagem <b className="text-foreground">{textoUltima}</b></> : " · ainda sem contagem"}
+            Pedir = estoque mínimo − última contagem − recebido − a caminho{textoUltima ? <> · última contagem <b className="text-foreground">{textoUltima}</b></> : " · ainda sem contagem"}
             {" · "}melhor fornecedor pelas últimas {COMPRAS_RANKING} compras
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/estoque/contagem" className={buttonVariants({ variant: "outline", className: "h-11 px-4" })}>Nova contagem</Link>
           {aPedir.length ? <CopiarPedido texto={texto} /> : null}
-          <BotaoEmitirPedido contagemId={situacao?.contagem_id ?? null} acao={marcarPedidoEmitido} />
+          {aPedir.length ? <FormAcao acao={emitirPedido} className="gap-1"><BotaoEnviar className="h-11 px-4" enviando="Emitindo…">Emitir pedido</BotaoEnviar></FormAcao> : null}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 text-sm print:hidden">
@@ -154,7 +183,7 @@ export default async function PedidoSemana({ searchParams }: { searchParams: Pro
         <Link href={link({ agrupar: "fornecedor" })} aria-current={porFornecedor ? "page" : undefined} className={chip(porFornecedor)}>Melhor fornecedor</Link>
       </div>
       {visiveis.length === 0 ? (
-        <p className="rounded-xl border p-6 text-center text-sm text-queda">Tudo acima do mínimo. Nada para pedir.</p>
+        <p className="rounded-xl border p-6 text-center text-sm text-queda">{faltaContar.length === linhas.length ? "Faça a primeira contagem para montar o pedido." : "Nada para pedir agora."}</p>
       ) : (
         <div className="overflow-hidden rounded-xl border">
           <div className={cn("hidden gap-3 border-b bg-muted/50 px-4 py-2 text-xs text-muted-foreground md:grid print:grid print:gap-2 print:px-2 print:py-1", COLUNAS)}>
@@ -188,11 +217,11 @@ export default async function PedidoSemana({ searchParams }: { searchParams: Pro
                     <li key={l.insumo_id} className={cn("grid gap-1 px-4 py-2.5 md:items-center md:gap-3 print:grid print:items-center print:gap-2 print:px-2 print:py-1 break-inside-avoid", COLUNAS)}>
                       <div className="flex min-w-0 items-start justify-between gap-2">
                         <span className="min-w-0 truncate font-medium">{l.insumo}</span>
-                        <span className={cn("shrink-0 text-xs md:hidden print:hidden", pilula(pedir))}>pedir {numero(pedir)} {l.unidade_compra}</span>
+                        <span className={cn("shrink-0 text-xs md:hidden print:hidden", pilula(pedir))}>{pedir > 0 ? `pedir ${quanto(l)}` : "ok"}</span>
                       </div>
                       <div className="grid gap-0.5 text-xs tabular-nums text-muted-foreground md:hidden print:hidden">
                         <span>
-                          mínimo {numero(l.estoque_minimo)} · atual {atual == null ? "sem contagem" : `${atual} (${numero(l.deposito)} + ${numero(l.bar)})`}
+                          mínimo {numero(l.estoque_minimo)} · atual {atual == null ? "sem contagem" : `${atual} (${numero(l.deposito)} + ${numero(l.bar)})`}{andamento(l) ? ` · ${andamento(l)}` : ""}
                           {custos && l.valor_estimado != null && pedir > 0 ? ` · ${reais(l.valor_estimado)}` : ""}
                         </span>
                         {!porFornecedor && m ? <span>Melhor: <b className="text-foreground">{m.fornecedor}</b>{custos && m.preco_unidade_compra != null ? ` · ${reais(m.preco_unidade_compra)}/${l.unidade_compra}` : ""}</span> : null}
@@ -200,9 +229,9 @@ export default async function PedidoSemana({ searchParams }: { searchParams: Pro
                       <span className="hidden text-right tabular-nums md:block print:block">{numero(l.estoque_minimo)}</span>
                       <span className="hidden text-right tabular-nums md:block print:block">
                         {atual == null ? <span className="text-xs text-muted-foreground">sem contagem</span>
-                          : <>{atual} <span className="text-xs text-muted-foreground">({numero(l.deposito)} + {numero(l.bar)})</span></>}
+                          : <>{atual} <span className="text-xs text-muted-foreground">({numero(l.deposito)} + {numero(l.bar)})</span>{andamento(l) ? <span className="block text-xs text-muted-foreground">{andamento(l)}</span> : null}</>}
                       </span>
-                      <span className="hidden text-right text-sm md:block print:block"><span className={pilula(pedir)}>{numero(pedir)}</span></span>
+                      <span className="hidden text-right text-sm md:block print:block"><span className={pilula(pedir)}>{numero(pedir)}</span>{l.caixas ? <span className="block pt-0.5 text-xs text-muted-foreground">{l.caixas} cx de {l.pack}</span> : null}</span>
                       <span className="hidden text-sm text-muted-foreground md:block print:block">{l.unidade_compra}</span>
                       <span className="hidden min-w-0 text-sm md:block print:block">{forn}</span>
                       <span className="hidden text-right tabular-nums md:block print:block">{custos && l.valor_estimado != null && pedir > 0 ? reais(l.valor_estimado) : ""}</span>

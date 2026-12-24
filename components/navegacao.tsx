@@ -10,7 +10,7 @@ import {
   ShoppingCart, Store, TrendingUp, Users, X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { LogoMiseo } from "@/components/logo-miseo"
+import { LogoMiseo, SimboloMiseo } from "@/components/logo-miseo"
 import { SeletorCasa } from "@/components/seletor-casa"
 
 // Ícones por nome (o servidor monta o menu; o navegador desenha)
@@ -59,7 +59,7 @@ function Contador({ n, aviso, compacto }: { n: number; aviso?: string; compacto?
   const texto = `${n} ${aviso ?? "pendências"}`
   if (compacto) return <span className="absolute right-2 top-2 size-2.5 rounded-full bg-laranja ring-2 ring-painel" title={texto}><span className="sr-only">{texto}</span></span>
   return (
-    <span className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-laranja px-1.5 text-[11px] font-bold leading-none tabular-nums text-white" title={texto}>
+    <span className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-laranja px-1.5 text-[11px] font-bold leading-none tabular-nums text-painel" title={texto}>
       {n > 99 ? "99+" : n}<span className="sr-only"> {aviso ?? "pendências"}</span>
     </span>
   )
@@ -82,7 +82,7 @@ function LinkMenu({ i, ativo, recolhido, aoEscolher, dica }: { i: ItemMenu; ativ
       className={cn(
         "group/item relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-laranja/70",
         recolhido && "justify-center px-0",
-        ativo ? "bg-laranja/15 text-white" : "text-painel-texto hover:bg-white/[0.06] hover:text-white",
+        ativo ? "bg-white/15 text-white before:absolute before:inset-y-0 before:left-0 before:w-1 before:rounded-l-xl before:bg-laranja" : "text-painel-texto hover:bg-white/[0.06] hover:text-white",
       )}>
       <Icone className={cn("size-5 shrink-0", ativo ? "text-laranja" : "text-painel-texto group-hover/item:text-white")} aria-hidden />
       {recolhido ? (
@@ -156,7 +156,7 @@ function Rodape({ usuario, sair, recolhido }: { usuario: Usuario; sair: Sair; re
       {recolhido ? null : (
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate text-sm font-medium text-white">{usuario.nome}</span>
-          <span className="block truncate text-xs text-painel-texto">{usuario.papel}</span>
+          <span className="block truncate text-xs text-painel-texto">{usuario.papel} · <Link href="/senha" className="underline underline-offset-2 hover:text-white">trocar senha</Link></span>
         </span>
       )}
       <form action={sair}>
@@ -179,9 +179,8 @@ export function MenuLateral({ grupos, casas, usuario, sair, inicio }: { grupos: 
     <aside className={cn("sticky top-0 hidden h-dvh shrink-0 flex-col bg-painel text-white transition-[width] duration-200 md:flex print:hidden",
       recolhido ? "w-[72px]" : "w-[260px]")}>
       <div className={cn("flex h-16 shrink-0 items-center", recolhido ? "justify-center" : "justify-between pl-5 pr-2")}>
-        <Link href={inicio} className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[0.22em] text-white" aria-label="MISEO, início">
-          <LogoMiseo className="size-8 shrink-0" />
-          {recolhido ? null : "MISEO"}
+        <Link href={inicio} className="flex items-center" aria-label="MISEO, início">
+          {recolhido ? <SimboloMiseo className="h-5 w-auto" /> : <LogoMiseo negativa className="h-6 w-auto" />}
         </Link>
         {recolhido ? null : (
           <button type="button" onClick={alternar} aria-label="Recolher menu" title="Recolher menu"
@@ -249,7 +248,7 @@ function BotaoBarra({ href, rotulo, icone, contador, aceso }: { href: string; ro
       className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium", aceso ? "text-laranja" : "text-painel-texto")}>
       <Icone className="size-[22px]" aria-hidden />
       {rotulo}
-      {contador ? <span className="absolute left-1/2 top-1.5 ml-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-laranja px-1 text-[10px] font-bold text-white">{contador > 99 ? "99+" : contador}</span> : null}
+      {contador ? <span className="absolute left-1/2 top-1.5 ml-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-laranja px-1 text-[10px] font-bold text-painel">{contador > 99 ? "99+" : contador}</span> : null}
     </Link>
   )
 }
@@ -280,7 +279,7 @@ export function NavInferior({ grupos, casas, usuario, sair, inicio, estoque, ale
           {acoes.length ? (
             <div className="flex flex-1 items-center justify-center">
               <button type="button" onClick={() => setNovo(true)} aria-label="Novo" aria-expanded={novo}
-                className="-mt-6 flex size-14 items-center justify-center rounded-2xl bg-laranja text-white shadow-lg shadow-laranja/30 ring-4 ring-painel transition-transform active:scale-95">
+                className="-mt-6 flex size-14 items-center justify-center rounded-2xl bg-laranja text-painel shadow-lg shadow-laranja/30 ring-4 ring-painel transition-transform active:scale-95">
                 <Plus className="size-7" aria-hidden />
               </button>
             </div>
@@ -307,13 +306,13 @@ export function NavInferior({ grupos, casas, usuario, sair, inicio, estoque, ale
             return (
               <Link key={a.href} href={a.href}
                 className={cn("flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 transition-colors active:scale-[0.99]",
-                  k === 0 ? "bg-laranja text-white" : "bg-painel-2 text-white hover:bg-white/[0.08]")}>
-                <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", k === 0 ? "bg-white/20" : "bg-white/[0.06] text-laranja")}>
+                  k === 0 ? "bg-laranja text-painel" : "bg-painel-2 text-white hover:bg-white/[0.08]")}>
+                <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", k === 0 ? "bg-painel/10" : "bg-white/[0.06] text-laranja")}>
                   <Icone className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0 leading-tight">
                   <span className="block font-semibold">{a.rotulo}</span>
-                  {a.descricao ? <span className={cn("block text-xs", k === 0 ? "text-white/85" : "text-painel-texto")}>{a.descricao}</span> : null}
+                  {a.descricao ? <span className={cn("block text-xs", k === 0 ? "text-painel" : "text-painel-texto")}>{a.descricao}</span> : null}
                 </span>
               </Link>
             )
@@ -323,7 +322,7 @@ export function NavInferior({ grupos, casas, usuario, sair, inicio, estoque, ale
 
       <Folha aberto={menu} fechar={fecharMenu} lado="esquerda" rotulo="Menu">
         <div className="flex h-12 shrink-0 items-center justify-between pl-2">
-          <span className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[0.22em]"><LogoMiseo className="size-8" />MISEO</span>
+          <LogoMiseo negativa className="h-6 w-auto" />
           <button type="button" onClick={fecharMenu} aria-label="Fechar menu"
             className="flex size-11 items-center justify-center rounded-xl text-painel-texto hover:bg-white/[0.06]"><X className="size-5" /></button>
         </div>

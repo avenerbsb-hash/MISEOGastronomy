@@ -27,7 +27,7 @@ export default async function Transferencias({ searchParams }: { searchParams: P
   const nutricao = temFuncao(s, "nutricao")
   const supabase = await createClient()
   const { data, error } = await supabase.rpc("transferencias_porcoes_lista", { p_estab: s.casa.id, p_dias: 30 })
-  if (error) return <p className="text-sm text-muted-foreground">As transferências entre casas ainda não estão ativas nesta base (migração 0052).</p>
+  if (error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   const todas = (data ?? []) as Transferencia[]
   const receber = todas.filter((t) => t.status === "enviada" && t.sentido === "recebida")
   const outras = todas.filter((t) => !receber.includes(t))

@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState } from "react"
 import Link from "next/link"
 import { BuscaInsumo } from "@/components/busca-insumo"
-import { BotaoEnviar, type Acao } from "@/components/form-acao"
+import { BotaoEnviar, ConfirmarRepetida, type Acao } from "@/components/form-acao"
 import { Campo, Entrada, Selecao } from "@/components/campos"
 import { UNIDADES_POR_DIMENSAO, type Dimensao } from "@/lib/formato"
 import { CamposCompra } from "@/components/campos-compra"
@@ -28,8 +28,8 @@ export function CompraAvulsa({ acao, insumos, fornecedores, hoje }: {
   return (
     <form key={form} action={enviar} className="grid gap-3">
       <input type="hidden" name="insumo_id" value={insumoId} />
-      <Campo rotulo="Insumo">
-        <BuscaInsumo insumos={insumos} valor={insumoId} aoEscolher={setInsumoId} placeholder="Digite para procurar (ex.: caju)…" />
+      <Campo rotulo="Insumo" para="compra-insumo">
+        <BuscaInsumo id="compra-insumo" insumos={insumos} valor={insumoId} aoEscolher={setInsumoId} placeholder="Digite para procurar (ex.: caju)…" />
       </Campo>
       <div className="grid gap-3 sm:grid-cols-[1fr_7rem_1fr_10rem]">
         <CamposCompra insumoId={insumoId} dim={insumo?.dimensao ?? "massa"} unidades={unidades} desabilitado={!insumo} />
@@ -56,6 +56,7 @@ export function CompraAvulsa({ acao, insumos, fornecedores, hoje }: {
         </p>
       )}
       {estado?.erro && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{estado.erro}</p>}
+      <ConfirmarRepetida estado={estado} texto="É outra compra igual" />
       {estado?.ok && <p role="status" className="rounded-md bg-queda-fundo px-3 py-2 text-sm text-queda">{estado.ok}</p>}
       <div><BotaoEnviar>Lançar compra</BotaoEnviar></div>
     </form>

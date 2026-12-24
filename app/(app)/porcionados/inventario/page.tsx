@@ -24,7 +24,7 @@ export default async function InventarioPorcoes({ searchParams }: { searchParams
     conta ? lerRascunho(s.casa.id, "inventario") : null,
     supabase.rpc("inventarios_porcionados_lista", { p_estab: s.casa.id, p_limite: 30 }),
   ])
-  if (lista.error) return <p className="text-sm text-muted-foreground">O inventário ainda não está ativo nesta base (migração 0038).</p>
+  if (lista.error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   const inventarios = (lista.data ?? []) as Inventario[]
 
   return (

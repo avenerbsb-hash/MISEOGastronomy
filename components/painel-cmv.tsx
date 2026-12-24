@@ -100,7 +100,8 @@ export function PainelCmv({
           <Link href={`/fichas/${l.receita_id}`} className="font-medium hover:underline">{l.produto}</Link>
           {agrupado ? null : <div className="text-xs text-muted-foreground">{l.cardapio}</div>}
         </td>
-        <td className="whitespace-nowrap px-3 py-2 text-right print:px-1.5 print:py-1 tabular-nums">
+        <td data-rotulo="Custo" className="whitespace-nowrap px-3 py-2 text-right print:px-1.5 print:py-1 tabular-nums">
+          <div>
           {l.custo_porcao != null ? reais(l.custo_porcao) : <span className="text-xs text-muted-foreground">falta preço de insumo</span>}
           {l.custo_porcao != null && m && m.status !== "sem_comparacao" ? (
             <div className="mt-1">
@@ -108,20 +109,26 @@ export function PainelCmv({
                 titulo={`Custo atual contra o custo pela média das últimas ${NOTAS_MEDIA} notas de cada insumo (${reais(m.custo_media)})`} />
             </div>
           ) : null}
+          </div>
         </td>
-        <td className="whitespace-nowrap px-3 py-2 text-right print:px-1.5 print:py-1 tabular-nums">{reais(l.preco_publicado)}</td>
-        <td className="whitespace-nowrap px-3 py-2 text-right print:px-1.5 print:py-1">
+        <td data-rotulo="Preço" className="whitespace-nowrap px-3 py-2 text-right print:px-1.5 print:py-1 tabular-nums">{reais(l.preco_publicado)}</td>
+        <td data-rotulo="CMV" className="whitespace-nowrap px-3 py-2 text-right print:px-1.5 print:py-1">
+          <div>
           {l.cmv_atual_pct != null ? (
             <span className="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
               style={acimaMeta ? { color: CORES_STATUS.subiu.texto, backgroundColor: CORES_STATUS.subiu.fundo } : { color: CORES_STATUS.caiu.texto, backgroundColor: CORES_STATUS.caiu.fundo }}>
               {percentual(l.cmv_atual_pct)}
             </span>
           ) : "—"}
+          </div>
         </td>
-        <td className="whitespace-nowrap px-3 py-2 text-right print:px-1.5 print:py-1 tabular-nums">
+        <td data-rotulo={resultados ? "Resultado na ponta" : "Saldo após ingredientes"} className="whitespace-nowrap px-3 py-2 text-right print:px-1.5 print:py-1 tabular-nums">
+          <div>
           {resultados ? <Resultado r={resultados.get(l.item_id)} /> : reais(l.margem_atual)}
+          </div>
         </td>
-        <td className="whitespace-nowrap px-3 py-2 text-right print:px-1.5 print:py-1 tabular-nums">
+        <td data-rotulo="Preço para a meta" className="whitespace-nowrap px-3 py-2 text-right print:px-1.5 print:py-1 tabular-nums">
+          <div>
           {l.preco_meta != null ? (
             <>
               <b className={acimaMeta || l.situacao === "sem_preco" ? undefined : "font-normal text-muted-foreground"}>{reais(l.preco_meta)}</b>
@@ -130,18 +137,21 @@ export function PainelCmv({
               </div>
             </>
           ) : "—"}
+          </div>
         </td>
-        <td className="whitespace-nowrap px-3 py-2 text-right print:px-1.5 print:py-1 tabular-nums">
+        <td data-rotulo="Manter CMV do item" className="whitespace-nowrap px-3 py-2 text-right print:px-1.5 print:py-1 tabular-nums">
+          <div>
           {l.preco_manter_cmv != null ? (
             <>
               {reais(l.preco_manter_cmv)}
               <div className="text-xs text-muted-foreground">CMV {percentual(l.cmv_ref_pct)}</div>
             </>
           ) : "—"}
+          </div>
         </td>
         <td className="whitespace-nowrap px-3 py-2 text-right print:px-1.5 print:py-1 print:hidden">
           <div className="flex items-center justify-end gap-1">
-            <Link href={`/fichas/${l.receita_id}/preco`} className="text-sm font-medium underline">
+            <Link href={`/fichas/${l.receita_id}/preco`} className="inline-flex min-h-11 items-center text-sm font-medium underline md:min-h-0">
               {l.preco_publicado == null ? "Definir preço" : "Ajustar preço"}
             </Link>
             {botaoItem?.(l.item_id, false)}
@@ -163,8 +173,8 @@ export function PainelCmv({
         </div>
         <div className="flex flex-wrap items-center gap-1.5 print:hidden">
         <nav aria-label="Organização" className="flex gap-1.5 text-sm">
-          <Link href={href({ ver: "" })} className={cn("rounded-full border px-3 py-1.5", agrupado && "border-foreground bg-foreground text-background")}>Por seção do cardápio</Link>
-          <Link href={href({ ver: "lista" })} className={cn("rounded-full border px-3 py-1.5", !agrupado && "border-foreground bg-foreground text-background")}>Lista por CMV</Link>
+          <Link href={href({ ver: "" })} className={cn("inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 md:min-h-0", agrupado && "border-foreground bg-foreground text-background")}>Por seção do cardápio</Link>
+          <Link href={href({ ver: "lista" })} className={cn("inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 md:min-h-0", !agrupado && "border-foreground bg-foreground text-background")}>Lista por CMV</Link>
         </nav>
         <BotaoImprimir>Emitir PDF</BotaoImprimir>
         </div>
@@ -179,7 +189,8 @@ export function PainelCmv({
       <div className="grid gap-3 sm:grid-cols-3 print:grid-cols-3">
         <div className="rounded-xl border px-4 py-3">
           <div className={cn("text-2xl font-semibold tabular-nums", media != null && media > meta && "text-[#EC001C]")}>{percentual(media)}</div>
-          <div className="text-sm text-muted-foreground">CMV médio do cardápio</div>
+          <div className="text-sm text-muted-foreground">Média simples do cardápio</div>
+          <div className="text-xs text-muted-foreground">cada item pesa igual, vendendo muito ou pouco</div>
         </div>
         <div className="rounded-xl border px-4 py-3">
           <div className="text-2xl font-semibold tabular-nums">{percentual(meta)}</div>
@@ -202,7 +213,7 @@ export function PainelCmv({
             : f.valor === "desativados" ? CORES_STATUS.estavel : null
           return (
             <Link key={f.valor} href={href({ situacao: f.valor })} aria-current={ativo ? "page" : undefined}
-              className={cn("rounded-full border px-3 py-1.5 text-sm", ativo && "border-transparent font-semibold")}
+              className={cn("inline-flex min-h-11 items-center gap-1 rounded-full border px-3 py-1.5 text-sm md:min-h-0", ativo && "border-transparent font-semibold")}
               style={ativo ? (cor ? { color: cor.texto, backgroundColor: cor.fundo } : { color: COR_TODOS.texto, backgroundColor: COR_TODOS.fundo }) : undefined}>
               {f.rotulo} <span className="tabular-nums opacity-70">{conta(f.valor)}</span>
             </Link>
@@ -235,12 +246,12 @@ export function PainelCmv({
         {agrupado && grupos.length > 0 ? (
           <nav aria-label="Seções do cardápio" className="flex flex-wrap gap-1.5 text-xs print:hidden">
             <Link href={href({ bloco: "" })} aria-current={!bloco ? "page" : undefined}
-              className={cn("rounded-full border px-2.5 py-1 font-medium", !bloco ? "border-foreground bg-foreground text-background" : "hover:bg-muted")}>
+              className={cn("inline-flex min-h-11 items-center gap-1 rounded-full border px-2.5 py-1 md:min-h-0 font-medium", !bloco ? "border-foreground bg-foreground text-background" : "hover:bg-muted")}>
               Todo o cardápio <span className="tabular-nums opacity-70">{visiveis.length}</span>
             </Link>
             {grupos.map((g) => (
               <Link key={g.nome} href={href({ bloco: g.nome })} aria-current={bloco === g.nome ? "page" : undefined}
-                className={cn("rounded-full border px-2.5 py-1", bloco === g.nome ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+                className={cn("inline-flex min-h-11 items-center gap-1 rounded-full border px-2.5 py-1 md:min-h-0", bloco === g.nome ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
                 {g.nome} <span className="tabular-nums opacity-70">{g.itens.length}</span>
               </Link>
             ))}
@@ -250,7 +261,7 @@ export function PainelCmv({
           <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">Nenhum item de “{bloco}” nesta situação.</p>
         ) : null}
         <div className="overflow-x-auto rounded-xl border print:overflow-visible">
-          <table className="w-full min-w-[56rem] text-sm print:min-w-0 print:text-[10px] print:[&_.rounded-full]:text-[9.5px] print:[&_.text-xs]:text-[8.5px]">
+          <table className="tabela-cartoes w-full min-w-[56rem] text-sm print:min-w-0 print:text-[10px] print:[&_.rounded-full]:text-[9.5px] print:[&_.text-xs]:text-[8.5px]">
             <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 print:px-1.5 print:py-1">Item</th>

@@ -3,7 +3,7 @@ import Link from "next/link"
 import { AlertTriangle, BookOpen, Info, PackageX, PieChart, ShoppingCart, type LucideIcon } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { exigirCustos } from "@/lib/sessao"
-import { alertasDaCasa, DIAS_ALERTA, historicoCusto, indicadoresDaCasa, variacoesDasReceitas } from "@/lib/dados"
+import { alertasDaCasa, altasDoMes, DIAS_ALERTA, variacaoSuspeita as suspeita, historicoCusto, indicadoresDaCasa, variacoesDasReceitas } from "@/lib/dados"
 import { custoPorUnidade, dataCurta, dataHora, hojeSP, nomeMes, percentual, reais, type Dimensao, numero } from "@/lib/formato"
 import { SeloIndicador, pctPreciso } from "@/components/indicador-preco"
 import { Sparkline, tomDe, type Tom } from "@/components/sparkline"
@@ -28,12 +28,8 @@ type Oportunidade = {
 }
 
 const SEMANAS = 12
-const ALTA_CRITICA = 10 // % no mês
-const QUEDA_RELEVANTE = -5 // % no mês
-// variação mensal fora desta faixa costuma ser embalagem/unidade diferente entre notas: "conferir unidade"
-const SUSPEITA_ALTA = 100
-const SUSPEITA_QUEDA = -40
-const suspeita = (pct: number | null | undefined) => pct != null && (Number(pct) > SUSPEITA_ALTA || Number(pct) < SUSPEITA_QUEDA)
+const DIAS_VENDA = 30 // período do CMV das vendas
+const menosDias = (s: string, n: number) => new Date(Date.parse(s) - n * 86400000).toISOString().slice(0, 10)
 
 // Central de inteligência de custos da casa. Todos os números vêm do banco (painel_cmv_casa, cmv_da_casa,
 // conferencias_da_casa, alertas, indicadores_insumos, serie_mercado_casa e oportunidades_economia);
@@ -41,7 +37,9 @@ const suspeita = (pct: number | null | undefined) => pct != null && (Number(pct)
 export default async function Inicio() {
   const s = await exigirCustos()
   const supabase = await createClient()
-  const [painel, casa, abertas, alertas, indicadores, usados, serie, oport, variacoes, niveisR] = await Promise.all([
+  const diaHoje = hojeSP()
+  const venda = { p_estab: s.casa.id, p_inicio: menosDias(diaHoje, DIAS_VENDA - 1), p_fim: diaHoje }
+  const [painel, casa, abertas, alertas, indicadores, usados, serie, oport, variacoes, niveisR, altas, vendasR, vendasAntesR, vendasDiaR] = await Promise.all([
     supabase.rpc("painel_cmv_casa", { p_estab: s.casa.id }),
     supabase.rpc("cmv_da_casa", { p_estab: s.casa.id }),
     supabase.from("conferencias_preco").select("id, historico_precos!conferencias_preco_historico_preco_id_fkey!inner(id)", { count: "exact", head: true }).eq("estabelecimento_id", s.casa.id).eq("status", "aberta").eq("historico_precos.status", "pendente"),
@@ -54,13 +52,25 @@ export default async function Inicio() {
     variacoesDasReceitas(s.casa.id, "final"),
     // níveis de alerta das fichas do cardápio (0026): acumulado de 30 dias, drinks e pratos mais sensíveis
     supabase.rpc("alertas_fichas_niveis", { p_estab: s.casa.id, p_dias: 30 }),
+    altasDoMes(s.casa.id),
+    // CMV pesado pelo que vendeu: mesmo cálculo e mesmo período de Vendas › Últimos 30 dias
+    supabase.rpc("resumo_vendas", venda),
+    supabase.rpc("resumo_vendas", { p_estab: s.casa.id, p_inicio: menosDias(diaHoje, 2 * DIAS_VENDA - 1), p_fim: menosDias(diaHoje, DIAS_VENDA) }),
+    supabase.rpc("vendas_por_dia", venda),
   ])
 
+  const falhou = [painel, casa, abertas, serie, oport, niveisR, vendasR].some((r) => r.error) || alertas.erro || !indicadores
   // insumos usados em fichas/preparos aprovados que ainda não têm preço nesta casa
   const semPreco = indicadores ? [...usados].filter((id) => (indicadores.get(id)?.status_ultima ?? "sem_preco") === "sem_preco").length : null
   const linhas = (painel.data ?? []) as LinhaCmv[]
   const media = ((casa.data ?? []) as { cmv_medio_simples_pct: number | null }[])[0]?.cmv_medio_simples_pct ?? null
   const meta = Number(linhas[0]?.meta_pct ?? 30)
+  type ResumoVenda = { cmv_real_pct: number | null; cobertura_pct: number | null }
+  const vendas = ((vendasR.data ?? []) as ResumoVenda[])[0]
+  const cmvVendas = vendas?.cmv_real_pct != null ? Number(vendas.cmv_real_pct) : null
+  const cmvAntes = ((vendasAntesR.data ?? []) as ResumoVenda[])[0]?.cmv_real_pct
+  const varVendas = cmvVendas != null && cmvAntes != null ? Math.round((cmvVendas - Number(cmvAntes)) * 10) / 10 : null
+  const cmvPorDia = ((vendasDiaR.data ?? []) as { cmv_real_pct: number | null }[]).map((d) => (d.cmv_real_pct == null ? null : Number(d.cmv_real_pct)))
   const acima = linhas.filter((l) => l.situacao === "acima_da_meta").sort((a, b) => Number(b.cmv_atual_pct) - Number(a.cmv_atual_pct))
   const semCusto = linhas.filter((l) => l.situacao === "sem_custo").length
   const conferencias = abertas.error ? null : abertas.count ?? 0
@@ -75,7 +85,8 @@ export default async function Inicio() {
     .filter((v) => noCardapio.has(v.receita_id) && v.variacao_pct != null && v.sinal !== "neutro" && (v.data_referencia ?? "") >= limiteData)
     .sort((a, b) => Math.abs(Number(b.variacao_pct)) - Math.abs(Number(a.variacao_pct)))
     .slice(0, 6)
-  const historicos = new Map(await Promise.all(afetadas.map(async (v) => [v.receita_id, await historicoCusto(v.receita_id, s.casa.id)] as const)))
+  // historicoCusto vem do mais novo para o mais antigo; aqui a linha do tempo vai do antigo para o novo
+  const historicos = new Map(await Promise.all(afetadas.map(async (v) => [v.receita_id, (await historicoCusto(v.receita_id, s.casa.id)).reverse()] as const)))
 
   // séries semanais (hoje = último ponto)
   const pontos = serie.error ? [] : ((serie.data ?? []) as Ponto[])
@@ -89,12 +100,12 @@ export default async function Inicio() {
   const ind = indicadores ? [...indicadores.values()].filter((i) => i.variacao_mensal_pct != null && usados.has(i.insumo_id)) : []
   const confiaveisPrimeiro = (a: { variacao_mensal_pct: number | null }, b: { variacao_mensal_pct: number | null }) =>
     Number(suspeita(a.variacao_mensal_pct)) - Number(suspeita(b.variacao_mensal_pct))
-  const subiramTodos = ind.filter((i) => i.status_mensal === "subiu").sort((a, b) => Number(b.variacao_mensal_pct) - Number(a.variacao_mensal_pct))
+  // a mesma lista de Alertas › Insumos (só os que afetam fichas)
+  const subiramTodos = altas ? altas.filter((a) => a.qtd_fichas + a.qtd_subprodutos > 0)
+    : ind.filter((i) => i.status_mensal === "subiu").sort((a, b) => Number(b.variacao_mensal_pct) - Number(a.variacao_mensal_pct))
   const cairamTodos = ind.filter((i) => i.status_mensal === "caiu").sort((a, b) => Number(a.variacao_mensal_pct) - Number(b.variacao_mensal_pct))
   const subiram = [...subiramTodos].sort(confiaveisPrimeiro).slice(0, 6)
   const cairam = [...cairamTodos].sort(confiaveisPrimeiro).slice(0, 6)
-  const criticas = subiramTodos.filter((i) => Number(i.variacao_mensal_pct) >= ALTA_CRITICA && !suspeita(i.variacao_mensal_pct)).length
-  const relevantes = cairamTodos.filter((i) => Number(i.variacao_mensal_pct) <= QUEDA_RELEVANTE && !suspeita(i.variacao_mensal_pct)).length
   const oportunidades = oport.error ? null : ((oport.data ?? []) as Oportunidade[]).filter((o) => usados.has(o.insumo_id))
   const economias = (oportunidades ?? []).filter((o) => !o.conferir_unidade)
   const conferirUnidade = (oportunidades ?? []).filter((o) => o.conferir_unidade)
@@ -113,18 +124,6 @@ export default async function Inicio() {
   const mediaMes = new Map(((mensais ?? []) as { insumo_id: string; mes: string; custo_medio: number }[]).map((m) => [`${m.insumo_id}:${m.mes.slice(0, 10)}`, m.custo_medio]))
   const serieInsumo = (id: string) => meses.map((m) => mediaMes.get(`${id}:${m}`) ?? null)
 
-  const ticker: ItemTicker[] = [
-    { rotulo: "CMV médio", valor: percentual(media), delta: delta(hoje?.var_cmv_pp, " p.p."), tom: tomDe(hoje?.var_cmv_pp), href: "/cmv" },
-    { rotulo: "Acima da meta", valor: String(acima.length), delta: delta(hoje?.var_acima), tom: tomDe(hoje?.var_acima), href: "/cmv?situacao=acima_da_meta" },
-    ...(niveis ? [{ rotulo: "Fichas críticas", valor: String(qtdNivel(3)), tom: (qtdNivel(3) ? "alta" : "neutro") as Tom, href: "/alertas?nivel=3#niveis" }] : []),
-    { rotulo: "Compras p/ conferir", valor: conferencias != null ? numero(conferencias) : "—", delta: delta(hoje?.var_conferencias), tom: tomDe(hoje?.var_conferencias), href: "/pendencias" },
-    { rotulo: `Ingredientes em alta forte (≥ ${ALTA_CRITICA}% no mês)`, valor: String(criticas), tom: criticas ? "alta" : "neutro", href: "/insumos?variacao=subiu&ordem=alta" },
-    { rotulo: `Em queda forte (≥ ${-QUEDA_RELEVANTE}% no mês)`, valor: String(relevantes), tom: relevantes ? "queda" : "neutro", href: "/insumos?variacao=caiu&ordem=queda" },
-    { rotulo: "Oportunidades de economia", valor: oportunidades ? String(economias.length) : "—", tom: economias.length ? "queda" : "neutro", href: "#oportunidades" },
-    ...subiram.filter((i) => !suspeita(i.variacao_mensal_pct)).slice(0, 4).map((i): ItemTicker => ({ rotulo: insumo.get(i.insumo_id)?.nome ?? "—", valor: "", delta: `▲ ${pctPreciso(i.variacao_mensal_pct!)}`, tom: "alta", href: `/insumos/${i.insumo_id}` })),
-    ...cairam.filter((i) => !suspeita(i.variacao_mensal_pct)).slice(0, 4).map((i): ItemTicker => ({ rotulo: insumo.get(i.insumo_id)?.nome ?? "—", valor: "", delta: `▼ ${pctPreciso(i.variacao_mensal_pct!)}`, tom: "queda", href: `/insumos/${i.insumo_id}` })),
-  ]
-
   return (
     <div className="-mx-3 -my-4 min-h-[calc(100dvh-3.5rem)] bg-area md:min-h-dvh px-3 py-4 sm:-mx-6 sm:px-6 print:m-0 print:bg-transparent">
     <div className="mx-auto grid max-w-[1600px] gap-5 [&>*]:min-w-0">
@@ -138,12 +137,23 @@ export default async function Inicio() {
         </p>
       </div>
 
+      {falhou ? (
+        <p role="alert" className="rounded-xl border border-aviso/40 bg-aviso-fundo px-4 py-3 text-sm text-aviso">
+          Parte dos números não carregou e pode aparecer como “—” ou zero. Recarregue a página antes de decidir por eles.
+        </p>
+      ) : null}
+
       {/* Market overview */}
       <section aria-label="Resumo" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Card href="/cmv" icone={PieChart} titulo="CMV médio do cardápio" valor={percentual(media)}
+        {cmvVendas != null ? (
+          <Card href="/vendas?atalho=30-dias" icone={PieChart} titulo="CMV teórico das vendas" valor={percentual(cmvVendas)}
+            risco={cmvVendas > meta ? "alta" : "queda"} detalhe={`meta ${percentual(meta)} · últimos ${DIAS_VENDA} dias`}
+            delta={delta(varVendas, " p.p.")} compara={`${DIAS_VENDA} dias anteriores`} tom={tomDe(varVendas)} serie={cmvPorDia}
+            ajuda={`Custo das receitas do que foi vendido ÷ venda sem serviço: o que vende mais pesa mais. Cobre ${percentual(vendas?.cobertura_pct)} das vendas (produtos ligados a ficha com custo). Não usa o estoque: perda e desvio não aparecem.`} />
+        ) : <Card href="/cmv" icone={PieChart} titulo="CMV: média simples do cardápio" valor={percentual(media)}
           risco={media == null ? "neutro" : media > meta ? "alta" : "queda"}
-          detalhe={`meta da casa ${percentual(meta)}`} delta={delta(hoje?.var_cmv_pp, " p.p.")} tom={tomDe(hoje?.var_cmv_pp)}
-          serie={col("cmv_medio")} ajuda="Média simples do CMV dos itens ativos do cardápio com preço e custo. Verde quando está dentro da meta da casa. Comparação: 4 semanas atrás." />
+          detalhe={`meta ${percentual(meta)} · sem vendas em ${DIAS_VENDA} dias`} delta={delta(hoje?.var_cmv_pp, " p.p.")} tom={tomDe(hoje?.var_cmv_pp)}
+          serie={col("cmv_medio")} ajuda="Sem vendas importadas nos últimos 30 dias, o CMV pesado pelo que vende não pode ser calculado. Este é a média simples dos itens do cardápio. Comparação: 4 semanas atrás." />}
         <Card href="/cmv?situacao=acima_da_meta" icone={AlertTriangle} titulo="Itens acima da meta" valor={String(acima.length)}
           risco={acima.length ? "alta" : "queda"}
           detalhe={semCusto ? `${semCusto} ${semCusto === 1 ? "item" : "itens"} sem custo` : `de ${linhas.length} no cardápio`}
@@ -169,9 +179,7 @@ export default async function Inicio() {
         ) : null}
       </section>
 
-      <Ticker itens={ticker} />
-
-      <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
+      <div className="grid gap-4 min-[1700px]:grid-cols-2 [&>*]:min-w-0">
         {/* A — produtos acima da meta */}
         <Quadro titulo="Produtos acima da meta de CMV" sub={`meta da casa ${percentual(meta)} · custo: variação em 4 semanas`}
           link={{ href: "/cmv?situacao=acima_da_meta", rotulo: "Painel de CMV" }} vazio={acima.length ? null : "Nenhum item acima da meta."}>
@@ -239,7 +247,7 @@ export default async function Inicio() {
         {([["alta", subiram], ["queda", cairam]] as const).map(([tom, lista]) => (
           <Quadro key={tom} titulo={tom === "alta" ? "Maiores altas de insumos" : "Maiores quedas de insumos"}
             sub={`média ponderada do mês × mês anterior${tom === "queda" ? " · oportunidade de negociação" : ""}`}
-            link={{ href: tom === "alta" ? "/insumos?variacao=subiu&ordem=alta" : "/insumos?variacao=caiu&ordem=queda", rotulo: "Ver insumos" }}
+            link={{ href: tom === "alta" ? "/alertas#insumos" : "/insumos?variacao=caiu&ordem=queda", rotulo: tom === "alta" ? "Ver alertas" : "Ver insumos" }}
             vazio={lista.length ? null : `Nenhuma ${tom === "alta" ? "alta" : "queda"} no mês (média do mês contra o mês anterior).`}>
             <Tabela cab={["Insumo", "Mês anterior", "Mês atual", "Mensal", "Últ. compra", "6 meses"]} ocultar={[1, 4]}>
               {lista.map((i) => {
@@ -255,7 +263,7 @@ export default async function Inicio() {
                     <td className="px-3 py-2 text-right">
                       {suspeita(i.variacao_mensal_pct)
                         ? <Pilula tom="neutro" titulo={`Variação de ${pctPreciso(i.variacao_mensal_pct!)}: confira se as notas usam a mesma embalagem ou unidade`}>conferir unidade</Pilula>
-                        : <SeloIndicador status={i.status_mensal} pct={i.variacao_mensal_pct} />}
+                        : <SeloIndicador status={tom === "alta" ? "subiu" : "caiu"} pct={i.variacao_mensal_pct} />}
                     </td>
                     <td className="hidden px-3 py-2 text-right sm:table-cell" title="Última compra × compra anterior (compras consecutivas)">
                       <SeloIndicador status={i.status_ultima} pct={i.variacao_ultima_pct} />
@@ -326,58 +334,33 @@ function ultimosInicios(n: number): string[] {
 const TEXTO_TOM: Record<Tom, string> = { alta: "text-alta", queda: "text-queda", neutro: "text-neutro" }
 const FUNDO_TOM: Record<Tom, string> = { alta: "bg-alta-fundo text-alta", queda: "bg-queda-fundo text-queda", neutro: "bg-neutro-fundo text-neutro" }
 
-function Card({ href, icone: Icone, titulo, valor, detalhe, delta: d, tom, serie, risco, ajuda }: {
+function Card({ href, icone: Icone, titulo, valor, detalhe, delta: d, tom, serie, risco, ajuda, compara = "4 semanas atrás" }: {
   href: string; icone: LucideIcon; titulo: string; valor: string; detalhe: string; delta?: string; tom: Tom
-  serie: (number | null)[]; risco: Tom; ajuda: string
+  serie: (number | null)[]; risco: Tom; ajuda: string; compara?: string
 }) {
   return (
-    <Link href={href} className="surgir group relative grid min-w-0 content-between gap-2 overflow-hidden rounded-xl border bg-card px-4 py-3 shadow-sm transition-shadow hover:shadow-md">
-      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", risco === "alta" ? "bg-alta" : risco === "queda" ? "bg-queda" : "bg-neutro/40")} />
+    <div className="surgir relative grid min-w-0 content-between gap-2 rounded-xl border bg-card px-4 py-3 shadow-sm transition-shadow hover:shadow-md">
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1 rounded-l-xl", risco === "alta" ? "bg-alta" : risco === "queda" ? "bg-queda" : "bg-neutro/40")} />
       <span className="sr-only">{risco === "alta" ? "Atenção" : risco === "queda" ? "Favorável" : "Neutro"}</span>
       <div className="flex items-start justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-[13px] font-medium text-foreground/75">
-          <Icone className="size-4" aria-hidden /> {titulo}
-        </span>
-        <span className="relative">
-          <Info className="size-3.5 text-muted-foreground/70" aria-label={ajuda} />
-          <span role="tooltip" className="pointer-events-none absolute right-0 top-5 z-20 hidden w-60 rounded-lg bg-painel p-2.5 text-xs font-normal leading-snug text-white shadow-lg group-hover:block group-focus-visible:block">
-            {ajuda}
-          </span>
-        </span>
+        <Link href={href} className="flex items-center gap-1.5 text-[13px] font-medium text-foreground/75 after:absolute after:inset-0 after:rounded-xl">
+          <Icone className="size-4 shrink-0" aria-hidden /> {titulo}
+        </Link>
+        {/* explicação: abre com toque, mouse ou teclado */}
+        <details className="group/ajuda z-10">
+          <summary className="-m-2.5 flex size-11 cursor-pointer list-none items-center justify-center rounded-full text-muted-foreground hover:bg-muted [&::-webkit-details-marker]:hidden" aria-label={`O que é: ${titulo}`}>
+            <Info className="size-4" aria-hidden />
+          </summary>
+          <p className="absolute inset-x-3 top-11 z-20 rounded-lg bg-painel p-3 text-xs font-normal leading-snug text-white shadow-lg">{ajuda}</p>
+        </details>
       </div>
       <div className="flex items-baseline gap-2">
         <span className="text-3xl font-semibold tabular-nums tracking-tight">{valor}</span>
-        {d ? <span className={cn("text-xs font-semibold tabular-nums", TEXTO_TOM[tom])} title="comparado com 4 semanas atrás">{d}</span> : null}
+        {d ? <span className={cn("text-xs font-semibold tabular-nums", TEXTO_TOM[tom])} title={`comparado com ${compara}`}>{d}</span> : null}
       </div>
       <Sparkline valores={serie} tom={tom} rotulo={`${titulo}: evolução semanal`} />
       <span className="text-[13px] text-foreground/65">{detalhe}</span>
-    </Link>
-  )
-}
-
-type ItemTicker = { rotulo: string; valor: string; delta?: string; tom: Tom; href: string }
-
-// Faixa estilo bolsa: estática (rola com o dedo/mouse), não anima sozinha
-function Ticker({ itens }: { itens: ItemTicker[] }) {
-  const cor: Record<Tom, string> = { alta: "text-painel-alta", queda: "text-painel-queda", neutro: "text-white/60" }
-  return (
-    <nav aria-label="Indicadores do mercado" className="surgir relative overflow-hidden rounded-xl bg-painel text-white shadow-sm">
-      <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <ul className="flex w-max min-w-full divide-x divide-white/10 pr-10">
-        {itens.map((t, i) => (
-          <li key={i}>
-            <Link href={t.href} className="flex min-h-12 items-center gap-2 whitespace-nowrap px-4 py-2 text-sm hover:bg-white/5">
-              <span className="text-white/70">{t.rotulo}</span>
-              {t.valor ? <b className="tabular-nums">{t.valor}</b> : null}
-              {t.delta ? <span className={cn("text-xs font-semibold tabular-nums", cor[t.tom])}>{t.delta}</span>
-                : t.tom !== "neutro" ? <span aria-hidden className={cn("text-xs", cor[t.tom])}>●</span> : null}
-            </Link>
-          </li>
-        ))}
-      </ul>
-      </div>
-      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-painel to-transparent" />
-    </nav>
+    </div>
   )
 }
 

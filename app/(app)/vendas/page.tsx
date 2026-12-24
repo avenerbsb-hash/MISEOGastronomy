@@ -40,6 +40,7 @@ const SITUACOES = [
   { valor: "rodizio", rotulo: "Consumo do rodízio" },
 ] as const
 
+const POR_VEZ = 400 // produtos por vez na lista
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 const somaDias = (s: string, n: number) => iso(new Date(Date.parse(s) + n * 86400000))
 const diasEntre = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000) + 1
@@ -58,7 +59,7 @@ function periodoDe(atalho: string, hoje: string, ultima: Importacao | undefined)
   return { de: ultima.data_inicio, ate: ultima.data_fim, nome: "Última importação" }
 }
 
-export default async function Vendas({ searchParams }: { searchParams: Promise<{ atalho?: string; de?: string; ate?: string; ver?: string }> }) {
+export default async function Vendas({ searchParams }: { searchParams: Promise<{ atalho?: string; de?: string; ate?: string; ver?: string; mostrar?: string }> }) {
   const s = await exigirGerencia()
   const q = await searchParams
   const supabase = await createClient()
@@ -68,7 +69,7 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
     .select("id, arquivo, data_inicio, data_fim, linhas, valor_total, criado_em")
     .eq("estabelecimento_id", s.casa.id).order("criado_em", { ascending: false }).limit(8)
   if (errImp) {
-    return <p className="text-sm text-muted-foreground">A tela de vendas precisa da migração 0033 no banco. Peça para rodar <code>supabase/migrations/0033_vendas_cmv_real.sql</code> no SQL Editor do Supabase.</p>
+    return <p className="text-sm text-destructive">Não foi possível carregar as vendas. Recarregue a página; se continuar, avise o administrador.</p>
   }
   const importacoes = (imps ?? []) as Importacao[]
   // última puxada automática do GIBAR (migração 0034); sem a tabela, a tela segue sem o aviso
@@ -87,12 +88,13 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
   const ant = { de: somaDias(per.de, -n), ate: somaDias(per.de, -1) }
   const ver = SITUACOES.some((x) => x.valor === q.ver) ? q.ver! : ""
 
-  const [resumoR, anteriorR, produtosR, diasR, itensR] = await Promise.all([
+  const [resumoR, anteriorR, produtosR, diasR, itensR, rodizioR] = await Promise.all([
     supabase.rpc("resumo_vendas", { p_estab: s.casa.id, p_inicio: per.de, p_fim: per.ate }),
     supabase.rpc("resumo_vendas", { p_estab: s.casa.id, p_inicio: ant.de, p_fim: ant.ate }),
     supabase.rpc("vendas_por_produto", { p_estab: s.casa.id, p_inicio: per.de, p_fim: per.ate }),
     supabase.rpc("vendas_por_dia", { p_estab: s.casa.id, p_inicio: per.de, p_fim: per.ate }),
     supabase.rpc("itens_para_vincular", { p_estab: s.casa.id }),
+    supabase.from("rodizio_vendas").select("chave, papel, inclui_sem_alcool, inclui_alcool").eq("estabelecimento_id", s.casa.id),
   ])
   // rodízio (migração 0035); sem as funções, a tela segue sem o quadro
   const [modelosR, consumoR] = await Promise.all([
@@ -109,7 +111,11 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
   const itens = (itensR.data ?? []) as { item_id: string; nome: string }[]
   const meta = r?.meta_pct != null ? Number(r.meta_pct) : null
   const temVendas = !!r && Number(r.vendas) > 0
-  const lista = (ver ? produtos.filter((p) => p.situacao === ver) : produtos).slice(0, 400)
+  const filtrados = ver ? produtos.filter((p) => p.situacao === ver) : produtos
+  const mostrar = Math.min(Math.max(Number(q.mostrar) || POR_VEZ, POR_VEZ), 5000)
+  const lista = filtrados.slice(0, mostrar)
+  const rodizio: Record<string, string> = Object.fromEntries(((rodizioR.data ?? []) as { chave: string; papel: string; inclui_sem_alcool: boolean; inclui_alcool: boolean }[])
+    .map((x) => [x.chave, x.papel !== "ingresso" ? x.papel : x.inclui_sem_alcool && x.inclui_alcool ? "ingresso_tudo" : x.inclui_alcool ? "ingresso_alcool" : x.inclui_sem_alcool ? "ingresso_sem" : "ingresso"]))
   const contagem = (sit: string) => sit ? produtos.filter((p) => p.situacao === sit).length : produtos.length
   const diff = r?.cmv_real_pct != null && r?.cmv_teorico_mix_pct != null ? Number(r.cmv_real_pct) - Number(r.cmv_teorico_mix_pct) : null
 
@@ -133,7 +139,7 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
     <div className="mx-auto grid max-w-[1600px] gap-5 [&>*]:min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold">Vendas e CMV real</h1>
+          <h1 className="text-xl font-semibold">Vendas e CMV teórico</h1>
           <p className="text-sm text-muted-foreground">
             {s.casa.nome} · {per.nome}: {dataCurta(per.de)} a {dataCurta(per.ate)}
             {r?.ultimo_dia ? ` · vendas até ${dataCurta(r.ultimo_dia)}` : ""}
@@ -151,6 +157,11 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
           ) : null}
         </div>
       </div>
+
+      <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
+        <b className="text-foreground">CMV teórico das vendas</b> = custo das receitas do que foi vendido ÷ venda sem serviço. Ele não usa o estoque:
+        perda, erro de dose e desvio não aparecem aqui.
+      </p>
 
       {/* período */}
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -182,18 +193,18 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
             <Cartao titulo="Itens vendidos" valor={numero(Math.round(Number(r.quantidade)))}
               detalhe={`${numero(r.produtos)} produtos · ${numero(r.dias)} ${r.dias === 1 ? "dia" : "dias"} com venda`}
               comparacao={comparar(r.quantidade, a?.quantidade, true)} />
-            <Cartao titulo="CMV real" valor={percentual(r.cmv_real_pct)}
+            <Cartao titulo="CMV teórico das vendas" valor={percentual(r.cmv_real_pct)}
               tom={r.cmv_real_pct == null || meta == null ? "neutro" : Number(r.cmv_real_pct) > meta ? "alta" : "queda"}
               detalhe={`custo ${reais(r.custo_real)} ÷ vendas ${reais(r.vendas_com_custo)}${meta != null ? ` · meta ${percentual(meta)}` : ""}`}
               comparacao={a?.cmv_real_pct != null && r.cmv_real_pct != null
-                ? { texto: `${Number(r.cmv_real_pct) - Number(a.cmv_real_pct) > 0 ? "▲" : "▼"} ${percentual(Math.abs(Number(r.cmv_real_pct) - Number(a.cmv_real_pct)))} p.p. vs período anterior`,
+                ? { texto: `${Number(r.cmv_real_pct) - Number(a.cmv_real_pct) > 0 ? "▲" : "▼"} ${numero(Math.round(Math.abs(Number(r.cmv_real_pct) - Number(a.cmv_real_pct)) * 10) / 10)} p.p. vs período anterior`,
                     tom: Number(r.cmv_real_pct) > Number(a.cmv_real_pct) ? "alta" : "queda" } : null}
               ajuda="Soma de (quantidade vendida × custo da porção na semana da venda) ÷ vendas sem a taxa de serviço. Só entram os produtos ligados a uma ficha com custo." />
-            <Cartao titulo="CMV teórico (mesmo mix)" valor={percentual(r.cmv_teorico_mix_pct)}
-              detalhe={diff != null ? `real ${diff > 0 ? "acima" : "abaixo"} do teórico em ${percentual(Math.abs(diff))} p.p.` : "—"}
+            <Cartao titulo="CMV no preço do cardápio" valor={percentual(r.cmv_teorico_mix_pct)}
+              detalhe={diff != null ? `vendas ${diff > 0 ? "acima" : "abaixo"} do cardápio em ${numero(Math.round(Math.abs(diff) * 10) / 10)} p.p.` : "—"}
               tom={diff == null ? "neutro" : diff > 0.5 ? "alta" : "queda"}
               comparacao={r.cmv_teorico_cardapio_pct != null ? { texto: `média simples do cardápio ${percentual(r.cmv_teorico_cardapio_pct)}`, tom: "neutro" } : null}
-              ajuda="O que o CMV seria com o custo de hoje e o preço publicado no cardápio, nas mesmas quantidades vendidas. Real acima do teórico = descontos, cortesias, preço praticado menor ou custo que subiu no período." />
+              ajuda="O que o CMV seria com o custo de hoje e o preço publicado no cardápio, nas mesmas quantidades vendidas. Vendas acima do cardápio = descontos, cortesias, preço praticado menor ou custo que subiu no período." />
           </section>
 
           {/* cobertura */}
@@ -292,7 +303,7 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
           {/* vendas por dia */}
           {dias.length > 1 ? (
             <section className="rounded-xl border bg-card p-4">
-              <h2 className="text-sm font-semibold">Vendas por dia <span className="font-normal text-muted-foreground">(sem serviço · cor = CMV real do dia contra a meta)</span></h2>
+              <h2 className="text-sm font-semibold">Vendas por dia <span className="font-normal text-muted-foreground">(sem serviço · cor = CMV do dia contra a meta)</span></h2>
               <div className="mt-3 flex h-40 items-end gap-1 overflow-x-auto">
                 {dias.map((d) => {
                   const acima = meta != null && d.cmv_real_pct != null && Number(d.cmv_real_pct) > meta
@@ -300,7 +311,7 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
                   const semana = new Date(d.dia + "T12:00:00Z").toLocaleDateString("pt-BR", { weekday: "short", timeZone: "UTC" })
                   return (
                     <div key={d.dia} className="flex min-w-6 flex-1 flex-col items-center gap-1"
-                      title={`${dataCurta(d.dia)} (${semana}): ${reais(d.vendas_sem_servico)} · CMV real ${percentual(d.cmv_real_pct)}`}>
+                      title={`${dataCurta(d.dia)} (${semana}): ${reais(d.vendas_sem_servico)} · CMV ${percentual(d.cmv_real_pct)}`}>
                       <div className={cn("w-full rounded-t", sem ? "bg-slate-300" : acima ? "bg-alta" : "bg-queda")}
                         style={{ height: `${Math.max(2, (120 * Number(d.vendas_sem_servico)) / maxDia)}px` }} />
                       <span className="text-[10px] tabular-nums text-muted-foreground">{d.dia.slice(8, 10)}</span>
@@ -324,10 +335,14 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
                 ))}
               </div>
             </div>
-            <div className="overflow-x-auto">
-              <TabelaVendas lista={lista} itens={itens} meta={meta} abertos={ver === "sem_ligacao"} />
-              {lista.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nenhum produto nesta situação.</p> : null}
-            </div>
+            <TabelaVendas lista={lista} itens={itens} meta={meta} abertos={ver === "sem_ligacao"} rodizio={rodizio} />
+            {lista.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nenhum produto nesta situação.</p> : null}
+            {filtrados.length > lista.length ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t p-4 text-sm">
+                <span>Mostrando {numero(lista.length)} de {numero(filtrados.length)} produtos</span>
+                <Link href={link({ mostrar: String(mostrar + POR_VEZ) })} scroll={false} className="inline-flex min-h-11 items-center rounded-md border px-4 font-medium hover:bg-muted">Ver mais</Link>
+              </div>
+            ) : null}
           </section>
         </>
       )}
@@ -345,7 +360,7 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
                 Também aceita a planilha do mês (Ano, Mês) e a exportação da tela Produtos do GMR (informe o período).
                 Importar de novo o mesmo período substitui o que já estava.
               </p>
-              <FormAcao acao={importarVendas} className="mt-3">
+              <FormAcao acao={importarVendas} className="mt-3" textoRepetida="A venda menor está certa: pode trocar">
                 <Entrada type="file" name="arquivo" accept=".xlsx" required aria-label="Planilha .xlsx" />
                 <details className="text-sm">
                   <summary className="cursor-pointer text-muted-foreground hover:underline">A planilha não tem data? Informe o período</summary>

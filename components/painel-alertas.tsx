@@ -1,6 +1,6 @@
 import Link from "next/link"
-import { DIAS_ALERTA, LIMITE_ALERTA, type AlertaFicha, type AlertaInsumo } from "@/lib/dados"
-import { custoPorUnidade, dataCurta, percentual, reais } from "@/lib/formato"
+import { DIAS_ALERTA, LIMITE_ALERTA, variacaoSuspeita, type AlertaFicha, type AltaMes } from "@/lib/dados"
+import { custoPorUnidade, dataCurta, nomeMes, percentual, reais } from "@/lib/formato"
 import { BadgeVariacao } from "@/components/variacao"
 import { cn } from "@/lib/utils"
 
@@ -23,17 +23,19 @@ const COL_INSUMO = "md:grid-cols-[minmax(0,1.3fr)_6.5rem_6.5rem_6rem_5rem_minmax
 const COL_FICHA = "md:grid-cols-[minmax(0,1.5fr)_6.5rem_6.5rem_6rem_9rem_6rem]"
 
 export function PainelAlertas({ insumos, fichas, dias, erro = false, meta = 30, uso = "", ordem = "relevancia" }: {
-  insumos: AlertaInsumo[]; fichas: AlertaFicha[]; dias: number; casa?: string; erro?: boolean; meta?: number; uso?: string; ordem?: OrdemAlerta
+  insumos: AltaMes[]; fichas: AlertaFicha[]; dias: number; casa?: string; erro?: boolean; meta?: number; uso?: string; ordem?: OrdemAlerta
 }) {
   const finais = fichas.filter((f) => f.tipo === "final")
   const subprodutos = fichas.filter((f) => f.tipo === "subproduto")
   const usados = insumos.filter((a) => a.qtd_fichas + a.qtd_subprodutos > 0)
-  const qtd = (a: AlertaInsumo) => a.qtd_fichas + a.qtd_subprodutos
-  const ordenados = [...(uso === "fichas" ? usados : insumos)].sort((a, b) => {
-    const alta = Number(b.variacao_pct) - Number(a.variacao_pct)
+  const qtd = (a: AltaMes) => a.qtd_fichas + a.qtd_subprodutos
+  const ordenados = [...(uso === "todos" ? insumos : usados)].sort((a, b) => {
+    // variação fora do normal costuma ser unidade trocada: vai para o fim
+    const alta = Number(variacaoSuspeita(a.variacao_mensal_pct)) - Number(variacaoSuspeita(b.variacao_mensal_pct))
+      || Number(b.variacao_mensal_pct) - Number(a.variacao_mensal_pct)
     switch (ordem) {
       case "alta": return alta
-      case "recente": return b.data_referencia.localeCompare(a.data_referencia) || alta
+      case "recente": return (b.data_ultima_compra ?? "").localeCompare(a.data_ultima_compra ?? "") || alta
       case "impacto": return qtd(b) - qtd(a) || alta
       case "nome": return porNome(a.insumo, b.insumo)
       default: return Number(qtd(b) > 0) - Number(qtd(a) > 0) || alta
@@ -52,8 +54,8 @@ export function PainelAlertas({ insumos, fichas, dias, erro = false, meta = 30, 
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold">Altas de insumos e fichas (última compra)</h2>
-          <p className="text-sm text-muted-foreground">Altas acima de {LIMITE_ALERTA}%, com compra nos últimos {dias} dias</p>
+          <h2 className="text-base font-semibold">Altas de insumos, fichas e preparos</h2>
+          <p className="text-sm text-muted-foreground">Insumos: média do mês. Fichas e preparos: última compra, com alta acima de {LIMITE_ALERTA}% nos últimos {dias} dias</p>
         </div>
         <nav className="flex gap-1.5 text-sm" aria-label="Período">
           {PERIODOS.map((p) => (
@@ -68,7 +70,7 @@ export function PainelAlertas({ insumos, fichas, dias, erro = false, meta = 30, 
       {erro ? <p className="text-sm text-destructive">Não foi possível carregar os alertas.</p> : null}
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Resumo numero={insumos.length} rotulo={insumos.length === 1 ? "insumo subiu" : "insumos subiram"} href="#insumos" />
+        <Resumo numero={usados.length} rotulo={usados.length === 1 ? "insumo subiu" : "insumos subiram"} href="#insumos" />
         <Resumo numero={finais.length} rotulo={finais.length === 1 ? "ficha subiu" : "fichas subiram"} href="#fichas" />
         <Resumo numero={subprodutos.length} rotulo={subprodutos.length === 1 ? "preparo subiu" : "preparos subiram"} href="#subprodutos" />
       </div>
@@ -83,20 +85,20 @@ export function PainelAlertas({ insumos, fichas, dias, erro = false, meta = 30, 
         ))}
       </nav>
 
-      <Secao id="insumos" titulo="Insumos" descricao={`Última compra validada contra a anterior · ${ORDENS_ALERTA[ordem].dica}.`}>
+      <Secao id="insumos" titulo="Insumos" descricao={`Preço médio de ${nomeMes(insumos[0]?.mes ?? "") || "este mês"} contra o mês anterior, a mesma conta do Início · ${ORDENS_ALERTA[ordem].dica}. Insumo sem compra em um dos dois meses não entra.`}>
         <div className="flex flex-wrap gap-1.5">
-          <Link href={link({ uso: "" })} aria-current={!uso ? "page" : undefined}
-            className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm", !uso ? "border-foreground bg-foreground text-background" : "hover:bg-muted")}>
+          <Link href={link({ uso: "todos" })} aria-current={uso === "todos" ? "page" : undefined}
+            className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm", uso === "todos" ? "border-foreground bg-foreground text-background" : "hover:bg-muted")}>
             Todos <span className="tabular-nums opacity-70">{insumos.length}</span>
           </Link>
-          <Link href={link({ uso: "fichas" })} aria-current={uso === "fichas" ? "page" : undefined}
-            className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm", uso === "fichas" ? "border-foreground bg-foreground text-background" : "hover:bg-muted")}>
+          <Link href={link({ uso: "" })} aria-current={!uso ? "page" : undefined}
+            className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm", !uso ? "border-foreground bg-foreground text-background" : "hover:bg-muted")}>
             Só os que afetam fichas <span className="tabular-nums opacity-70">{usados.length}</span>
           </Link>
         </div>
-        {ordenados.length === 0 ? <Vazio texto={`Nenhum insumo subiu mais de ${LIMITE_ALERTA}% nos últimos ${dias} dias.`} /> : (
+        {ordenados.length === 0 ? <Vazio texto={"Nenhum insumo subiu na média do mês."} /> : (
           <div className="overflow-hidden rounded-xl border">
-            <Cabecalho colunas={COL_INSUMO} titulos={["Insumo", "Antes", "Agora", "Alta", "Compra", "Afeta"]} />
+            <Cabecalho colunas={COL_INSUMO} titulos={["Insumo", "Mês anterior", "Este mês", "Alta no mês", "Últ. compra", "Afeta"]} />
             <ul className="divide-y">
               {ordenados.map((a) => {
                 const qtd = a.qtd_fichas + a.qtd_subprodutos
@@ -105,16 +107,16 @@ export function PainelAlertas({ insumos, fichas, dias, erro = false, meta = 30, 
                   <li key={a.insumo_id} className={cn("grid gap-1 px-4 py-3 md:items-center md:gap-3", COL_INSUMO, !qtd && "bg-muted/30")}>
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <Link href={`/insumos/${a.insumo_id}`} className="min-w-0 truncate font-medium hover:underline">{a.insumo}</Link>
-                      <span className="shrink-0 md:hidden"><BadgeVariacao sinal="vermelho" pct={a.variacao_pct} /></span>
+                      <span className="shrink-0 md:hidden"><Alta pct={a.variacao_mensal_pct} /></span>
                     </div>
                     {/* celular: antes → agora · data */}
                     <div className="text-sm tabular-nums text-muted-foreground md:hidden">
-                      {custoPorUnidade(a.custo_anterior, a.unidade_base)} → <b className="text-foreground">{custoPorUnidade(a.custo_atual, a.unidade_base)}</b> · {dataCurta(a.data_referencia)}
+                      {custoPorUnidade(a.media_mes_anterior, a.dimensao)} → <b className="text-foreground">{custoPorUnidade(a.media_mes, a.dimensao)}</b> · {dataCurta(a.data_ultima_compra)}
                     </div>
-                    <span className="hidden text-right text-sm tabular-nums text-muted-foreground md:block">{custoPorUnidade(a.custo_anterior, a.unidade_base)}</span>
-                    <span className="hidden text-right text-sm font-semibold tabular-nums md:block">{custoPorUnidade(a.custo_atual, a.unidade_base)}</span>
-                    <span className="hidden text-right md:block"><BadgeVariacao sinal="vermelho" pct={a.variacao_pct} /></span>
-                    <span className="hidden text-right text-xs tabular-nums text-muted-foreground md:block">{dataCurta(a.data_referencia)}</span>
+                    <span className="hidden text-right text-sm tabular-nums text-muted-foreground md:block">{custoPorUnidade(a.media_mes_anterior, a.dimensao)}</span>
+                    <span className="hidden text-right text-sm font-semibold tabular-nums md:block">{custoPorUnidade(a.media_mes, a.dimensao)}</span>
+                    <span className="hidden text-right md:block"><Alta pct={a.variacao_mensal_pct} /></span>
+                    <span className="hidden text-right text-xs tabular-nums text-muted-foreground md:block">{dataCurta(a.data_ultima_compra)}</span>
                     <div className="flex min-w-0 flex-wrap items-center gap-1 text-xs">
                       {qtd === 0 ? <span className="text-muted-foreground">Não é usado em ficha aprovada</span> : (
                         <>
@@ -148,6 +150,12 @@ export function PainelAlertas({ insumos, fichas, dias, erro = false, meta = 30, 
       </Secao>
     </div>
   )
+}
+
+function Alta({ pct }: { pct: number }) {
+  return variacaoSuspeita(pct)
+    ? <span className="rounded-full bg-neutro-fundo px-2 py-0.5 text-xs font-semibold text-neutro" title="Variação muito grande: confira se as notas usam a mesma embalagem ou unidade">conferir unidade</span>
+    : <BadgeVariacao sinal="vermelho" pct={pct} />
 }
 
 function Secao({ id, titulo, descricao, children }: { id: string; titulo: string; descricao: string; children: React.ReactNode }) {

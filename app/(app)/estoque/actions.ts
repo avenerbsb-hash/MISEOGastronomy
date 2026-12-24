@@ -9,6 +9,7 @@ import { traduzirErro } from "@/lib/erros"
 import { decimal, opcional } from "@/lib/esquemas"
 import { lerNumero } from "@/lib/numero"
 import type { Estado } from "@/components/form-acao"
+import { apagarRascunho } from "../rascunho"
 
 // Contagem: um par depósito/bar por item; os dois em branco = item não contado.
 // Só um preenchido não é aceito: o outro não vira zero sozinho (se não tem nada, a pessoa digita 0).
@@ -21,6 +22,8 @@ export async function registrarContagem(_: Estado, dados: FormData): Promise<Est
     const m = /^dep_([0-9a-f-]{36})$/.exec(k)
     if (!m) continue
     const dep = String(v).trim(), bar = String(dados.get(`bar_${m[1]}`) ?? "").trim()
+    // "não contei" nos dois lugares: item fora desta contagem
+    if (dados.get(`nc_dep_${m[1]}`) === "on" && dados.get(`nc_bar_${m[1]}`) === "on") continue
     if (!dep && !bar) continue
     const [d, b] = [dep, bar].map((t) => (t ? lerNumero(t) : null))
     const motivo = d?.erro ?? b?.erro ?? ((d?.n ?? 0) < 0 || (b?.n ?? 0) < 0 ? "a contagem não pode ser negativa." : null)
@@ -44,8 +47,9 @@ export async function registrarContagem(_: Estado, dados: FormData): Promise<Est
     p_estab: s.casa.id, p_itens: itens, p_obs: opcional(dados.get("observacao")) ?? null,
   })
   if (error) return { erro: traduzirErro(error) }
+  await apagarRascunho(s.casa.id, "contagem_estoque")
   revalidatePath("/estoque", "layout")
-  redirect("/estoque?contagem=ok")
+  redirect(s.papel === "contagem" ? "/estoque/contagem?contagem=ok" : "/estoque?contagem=ok")
 }
 
 const esquemaItem = z.object({
@@ -53,6 +57,7 @@ const esquemaItem = z.object({
   unidade_compra: z.string().trim().min(1, "Informe a unidade de compra (ex.: garrafa).").max(30),
   estoque_minimo: decimal.pipe(z.number().min(0, "O mínimo não pode ser negativo.")),
   conteudo: decimal.pipe(z.number().positive("O conteúdo deve ser maior que zero.")).optional(),
+  pack: decimal.pipe(z.number().int("A caixa tem um número inteiro de itens.").min(1, "A caixa precisa ter pelo menos 1.").max(1000)).optional(),
 })
 
 // Inclui ou atualiza um item controlado (mínimo, unidade de compra, conteúdo)
@@ -60,13 +65,13 @@ export async function salvarItemEstoque(_: Estado, dados: FormData): Promise<Est
   const s = await exigirGerencia()
   const v = esquemaItem.safeParse({
     insumo_id: dados.get("insumo_id"), unidade_compra: dados.get("unidade_compra"),
-    estoque_minimo: dados.get("estoque_minimo"), conteudo: opcional(dados.get("conteudo")),
+    estoque_minimo: dados.get("estoque_minimo"), conteudo: opcional(dados.get("conteudo")), pack: opcional(dados.get("pack")),
   })
   if (!v.success) return { erro: v.error.issues[0].message }
   const supabase = await createClient()
   const { error } = await supabase.from("estoque_itens").upsert({
     estabelecimento_id: s.casa.id, insumo_id: v.data.insumo_id, unidade_compra: v.data.unidade_compra,
-    estoque_minimo: v.data.estoque_minimo, conteudo: v.data.conteudo ?? null, ativo: true, atualizado_em: new Date().toISOString(),
+    estoque_minimo: v.data.estoque_minimo, conteudo: v.data.conteudo ?? null, pack: v.data.pack ?? 1, ativo: true, atualizado_em: new Date().toISOString(),
   }, { onConflict: "estabelecimento_id,insumo_id" })
   if (error) return { erro: traduzirErro(error) }
   revalidatePath("/estoque", "layout")
@@ -83,12 +88,43 @@ export async function alternarItemEstoque(id: string, ativo: boolean): Promise<E
   return { ok: ativo ? "Item de volta ao controle." : "Item fora do controle." }
 }
 
-// Emitir PDF do pedido (0027): grava quem e quando; o aviso do menu Estoque some
-export async function marcarPedidoEmitido(contagemId: string): Promise<void> {
+// Emitir o pedido (0056): guarda os itens, avisa que estão a caminho e abre a página para imprimir e receber
+export async function emitirPedido(): Promise<Estado> {
   const s = await exigirCasa()
-  if (s.papel === "contagem") return
   const supabase = await createClient()
-  const { error } = await supabase.rpc("marcar_pedido_emitido", { p_estab: s.casa.id, p_contagem: contagemId })
-  if (error) throw new Error(traduzirErro(error))
+  const { data, error } = await supabase.rpc("emitir_pedido", { p_estab: s.casa.id })
+  if (error) return { erro: traduzirErro(error) }
   revalidatePath("/", "layout")
+  redirect(`/estoque/pedidos/${data as string}?novo=1`)
+}
+
+// O que chegou agora (qtd_<insumo>); "encerrar": o que faltou não vem mais
+export async function receberPedido(pedidoId: string, _: Estado, dados: FormData): Promise<Estado> {
+  await exigirCasa()
+  const itens: { insumo_id: string; quantidade: number }[] = []
+  for (const [k, v] of dados.entries()) {
+    const m = /^qtd_([0-9a-f-]{36})$/.exec(k)
+    const t = String(v).trim()
+    if (!m || !t) continue
+    const r = lerNumero(t)
+    if (r.erro !== undefined) return { erro: r.erro }
+    if (r.n < 0) return { erro: "A quantidade não pode ser negativa." }
+    if (r.n > 0) itens.push({ insumo_id: m[1], quantidade: r.n })
+  }
+  const encerrar = dados.get("acao") === "encerrar"
+  if (!itens.length && !encerrar) return { erro: "Informe a quantidade que chegou de pelo menos um item." }
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("receber_pedido", { p_pedido: pedidoId, p_itens: itens, p_encerrar: encerrar })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/estoque", "layout")
+  return { ok: data === "recebido" ? "Tudo recebido. Pedido fechado." : data === "encerrado" ? "Pedido encerrado. O que faltou volta para o próximo pedido." : "Recebimento salvo. O resto continua a caminho." }
+}
+
+export async function cancelarPedido(pedidoId: string): Promise<Estado> {
+  await exigirCasa()
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("cancelar_pedido", { p_pedido: pedidoId })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/estoque", "layout")
+  redirect("/estoque")
 }

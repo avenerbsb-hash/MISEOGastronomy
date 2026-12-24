@@ -21,7 +21,7 @@ export default async function Receitas() {
   const [cortes, lista] = await Promise.all([
     cortesDaCasa(s.casa.id), supabase.rpc("preparos_porcionados_lista", { p_estab: s.casa.id, p_so_ativos: false }),
   ])
-  if (lista.error) return <p className="text-sm text-muted-foreground">As receitas dos preparos ainda não estão ativas nesta base (migração 0051).</p>
+  if (lista.error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   const preparos = (lista.data ?? []) as Preparo[]
 
   return (

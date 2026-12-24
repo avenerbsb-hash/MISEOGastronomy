@@ -19,6 +19,8 @@ export type PreviaNota = {
   arquivo: string
   nota: Nota
   jaImportada: boolean
+  bloqueios: string[]   // exigem "importar mesmo assim" (outro CNPJ, nota não autorizada)
+  avisos: string[]
   fornecedorSugerido: { id: string; nome: string; porDocumento: boolean } | null
   vinculos: Record<string, Vinculo | null>   // chave: descrição em minúsculas
 }
@@ -29,7 +31,7 @@ export type ResultadoLeitura = {
   fornecedores: { id: string; nome: string }[]
 }
 
-export type EscolhaNota = { fornecedor: string /* id existente ou "novo" */; decisoes: Record<number, Decisao> }
+export type EscolhaNota = { fornecedor: string /* id existente ou "novo" */; decisoes: Record<number, Decisao>; confirmada?: boolean /* aceitou os bloqueios */ }
 
 export type ResultadoImportacao = {
   notas: { arquivo: string; numero: string; fornecedor: string; ok: boolean; mensagem: string }[]

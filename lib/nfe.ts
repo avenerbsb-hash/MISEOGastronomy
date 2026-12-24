@@ -11,7 +11,7 @@ export type ItemNota = {
   unidade: string           // uCom, ex.: KG, UN, CX, PCT
   quantidade: number        // qCom
   valorUnitario: number     // vUnCom
-  valorTotal: number        // valor pago pelo item: produtos − desconto + frete + seguro + outros + IPI + ICMS-ST
+  valorTotal: number        // valor pago pelo item: produtos − desconto + frete + seguro + outros + IPI + ICMS-ST + FCP-ST
 }
 
 export type Nota = {
@@ -23,6 +23,7 @@ export type Nota = {
   emitente: { documento: string; nome: string; fantasia: string | null }
   destinatario: { documento: string | null; nome: string | null }
   valorNota: number
+  somaItens: number         // soma do valorTotal dos itens; deve fechar com valorNota
   itens: ItemNota[]
 }
 
@@ -46,9 +47,10 @@ const lista = <T,>(v: T | T[] | undefined): T[] => (v == null ? [] : Array.isArr
 const centavos = (v: number) => Math.round(v * 100) / 100
 
 // Grupo ICMS do item vem com nome variável (ICMS00, ICMS10, ICMSSN202…)
+// ST e fundo de combate à pobreza sobre a ST (FCP-ST): os dois são pagos por quem compra
 function icmsSt(imposto: No): number {
   const icms = obj(imposto.ICMS)
-  return Object.values(icms).reduce<number>((t, g) => t + num(obj(g).vICMSST), 0)
+  return Object.values(icms).reduce<number>((t, g) => t + num(obj(g).vICMSST) + num(obj(g).vFCPST), 0)
 }
 
 export function lerNfe(xml: string): Nota {
@@ -72,8 +74,9 @@ export function lerNfe(xml: string): Nota {
   const infProt = obj(obj(proc.protNFe).infProt)
 
   let chave = txt(inf["@_Id"]).replace(/^NFe/i, "")
-  if (!/^\d{44}$/.test(chave)) chave = txt(infProt.chNFe)
-  if (!/^\d{44}$/.test(chave)) throw new Error("Não encontrei a chave de acesso (44 dígitos) neste XML.")
+  // o CNPJ novo pode ter letras, e ele faz parte da chave
+  if (!/^[0-9A-Z]{44}$/.test(chave)) chave = txt(infProt.chNFe)
+  if (!/^[0-9A-Z]{44}$/.test(chave)) throw new Error("Não encontrei a chave de acesso (44 dígitos) neste XML.")
 
   const data = txt(ide.dhEmi || ide.dEmi).slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw new Error("Não encontrei a data de emissão neste XML.")
@@ -112,6 +115,7 @@ export function lerNfe(xml: string): Nota {
     },
     destinatario: { documento: txt(dest.CNPJ || dest.CPF) || null, nome: txt(dest.xNome) || null },
     valorNota: num(total.vNF),
+    somaItens: centavos(itens.reduce((t, i) => t + i.valorTotal, 0)),
     itens,
   }
 }

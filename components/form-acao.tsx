@@ -5,7 +5,8 @@ import { useFormStatus } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-export type Estado = { erro?: string; ok?: string } | null
+// campo: "repetida" faz o formulário mostrar a confirmação de lançamento igual
+export type Estado = { erro?: string; ok?: string; campo?: "repetida" } | null
 export type Acao = (estado: Estado, dados: FormData) => Promise<Estado>
 
 // Devolve aos campos o que foi enviado (arquivo não dá: o navegador não deixa)
@@ -24,8 +25,8 @@ function devolver(form: HTMLFormElement, enviado: FormData) {
 
 // Formulário ligado a uma Server Action: mostra erro (em português) ou sucesso
 export function FormAcao({
-  acao, children, className, limparAoSalvar = true,
-}: { acao: Acao; children: React.ReactNode; className?: string; limparAoSalvar?: boolean }) {
+  acao, children, className, limparAoSalvar = true, textoRepetida = "É outra compra igual",
+}: { acao: Acao; children: React.ReactNode; className?: string; limparAoSalvar?: boolean; textoRepetida?: string }) {
   const [estado, enviar] = useActionState(acao, null)
   const ref = useRef<HTMLFormElement>(null)
   const enviado = useRef<FormData | null>(null)
@@ -40,10 +41,21 @@ export function FormAcao({
       {estado?.erro && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{estado.erro}</p>
       )}
+      <ConfirmarRepetida estado={estado} texto={textoRepetida} />
       {estado?.ok && (
         <p role="status" className="rounded-md bg-queda-fundo px-3 py-2 text-sm text-queda">{estado.ok}</p>
       )}
     </form>
+  )
+}
+
+// Aparece só depois que o servidor avisa que já existe um lançamento igual
+export function ConfirmarRepetida({ estado, texto }: { estado: Estado; texto: string }) {
+  if (estado?.campo !== "repetida") return null
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+      <input type="checkbox" name="repetida" className="size-5" /> {texto}
+    </label>
   )
 }
 

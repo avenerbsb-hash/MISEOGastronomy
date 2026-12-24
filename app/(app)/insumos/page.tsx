@@ -11,7 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { Paginacao, paginaValida } from "@/components/paginacao"
 import { AvisoAlertas } from "@/components/aviso-alertas"
-import { emAlerta } from "@/lib/dados"
+import { altasDoMes, ALTA_FORTE, variacaoSuspeita } from "@/lib/dados"
 import { BASES, carregarInsumos, FILTROS, ORDENS, type Base, type Ordem, type ParamsInsumos } from "./dados"
 
 export const metadata: Metadata = { title: "Insumos" }
@@ -24,6 +24,8 @@ export default async function PaginaInsumos({ searchParams }: { searchParams: Pr
   const params = await searchParams
   const { q, categoria, filtro, ordem, base, uso, cats, nomes, variacoes, indicadores, mes, insumos, contagem, erro } =
     await carregarInsumos(s.casa.id, params)
+  const altas = ((await altasDoMes(s.casa.id)) ?? []).filter((a) => a.qtd_fichas + a.qtd_subprodutos > 0
+    && Number(a.variacao_mensal_pct) >= ALTA_FORTE && !variacaoSuspeita(a.variacao_mensal_pct))
   const pagina = paginaValida(params.pagina, insumos.length, POR_PAGINA)
   const daPagina = insumos.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA)
   const paramPagina = (n: number) => (n > 1 ? String(n) : "")
@@ -50,7 +52,7 @@ export default async function PaginaInsumos({ searchParams }: { searchParams: Pr
         </div>
       </div>
 
-      <AvisoAlertas quantidade={[...variacoes.values()].filter(emAlerta).length} um="insumo subiu" varios="insumos subiram" ancora="insumos" />
+      <AvisoAlertas quantidade={altas.length} um="insumo subiu" varios="insumos subiram" ancora="insumos" base={`${ALTA_FORTE}% ou mais na média do mês`} />
 
       <form className="grid gap-2" role="search">
         <div className="flex gap-2">

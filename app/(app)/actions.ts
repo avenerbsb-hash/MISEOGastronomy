@@ -23,6 +23,20 @@ export async function sair() {
   redirect("/login")
 }
 
+// Troca a senha de quem está logado (primeiro acesso, "esqueci a senha" ou pelo menu)
+export async function trocarSenha(_: Estado, dados: FormData): Promise<Estado> {
+  await obterSessao()
+  const senha = String(dados.get("senha") ?? "")
+  if (senha.length < 8) return { erro: "A senha precisa ter pelo menos 8 caracteres." }
+  if (senha !== String(dados.get("repetir") ?? "")) return { erro: "As duas senhas não são iguais." }
+  const supabase = await createClient()
+  const { error } = await supabase.auth.updateUser({ password: senha })
+  if (error) return { erro: traduzirErro(error) }
+  await supabase.rpc("senha_trocada")
+  revalidatePath("/", "layout")
+  redirect("/")
+}
+
 // Aceite dos Termos de Uso e da Política de Privacidade (0029)
 export async function aceitarTermos(_: Estado, dados: FormData): Promise<Estado> {
   if (dados.get("aceito") !== "on") return { erro: "Marque a caixa para aceitar." }

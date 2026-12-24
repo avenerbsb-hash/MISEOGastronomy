@@ -67,7 +67,8 @@ export type VariacaoReceita = {
 
 export async function variacoesDasReceitas(estab: string, tipo?: "final" | "subproduto"): Promise<Map<string, VariacaoReceita>> {
   const supabase = await createClient()
-  const { data } = await supabase.rpc("variacao_fichas", { p_estab: estab, p_tipo: tipo ?? null })
+  const { data, error } = await supabase.rpc("variacao_fichas", { p_estab: estab, p_tipo: tipo ?? null })
+  if (error) throw error
   return new Map(((data ?? []) as VariacaoReceita[]).map((v) => [v.receita_id, v]))
 }
 
@@ -82,6 +83,8 @@ export async function custosDasReceitas(estab: string, ids: string[]): Promise<M
     return mapa
   }
   const res = await Promise.all(ids.map((id) => supabase.rpc("custo_receita", { p_receita: id, p_estab: estab })))
+  const falha = res.find((r) => r.error)
+  if (falha) throw falha.error
   ids.forEach((id, i) => mapa.set(id, (res[i].data as number | null) ?? null))
   return mapa
 }
@@ -98,7 +101,8 @@ export type LinhaHistoricoCusto = {
 
 export async function historicoCusto(receita: string, estab: string): Promise<LinhaHistoricoCusto[]> {
   const supabase = await createClient()
-  const { data } = await supabase.rpc("historico_custo_receita", { p_receita: receita, p_estab: estab })
+  const { data, error } = await supabase.rpc("historico_custo_receita", { p_receita: receita, p_estab: estab })
+  if (error) throw error
   return ((data ?? []) as LinhaHistoricoCusto[]).reverse()
 }
 
@@ -114,7 +118,8 @@ export async function variacoesDosComponentes(estab: string): Promise<Map<string
 // Em ordem de leitura: cada grupo seguido das suas subcategorias ("Bebidas", "Bebidas › Café", …)
 export async function categorias(escopo: "insumo" | "receita"): Promise<Categoria[]> {
   const supabase = await createClient()
-  const { data } = await supabase.from("categorias").select("id, nome, pai_id").eq("escopo", escopo)
+  const { data, error } = await supabase.from("categorias").select("id, nome, pai_id").eq("escopo", escopo)
+  if (error) throw error
   const lista = (data ?? []) as Categoria[]
   const nomes = nomesCategorias(lista)
   return lista.sort((a, b) => (nomes.get(a.id) ?? "").localeCompare(nomes.get(b.id) ?? "", "pt-BR"))
@@ -159,6 +164,21 @@ export async function alertasDaCasa(estab: string, dias = DIAS_ALERTA) {
     erro: !!(ins.error || fic.error),
   }
 }
+
+// Insumo em alta = média do mês acima da média do mês anterior (0059). Início, Alertas e Insumos usam esta lista.
+export type AltaMes = {
+  insumo_id: string; insumo: string; dimensao: Dimensao; mes: string; media_mes: number; media_mes_anterior: number; variacao_mensal_pct: number
+  compras_mes: number; variacao_ultima_pct: number | null; status_ultima: IndicadorInsumo["status_ultima"]; data_ultima_compra: string | null
+  qtd_fichas: number; qtd_subprodutos: number; receitas: { id: string; nome: string; tipo: "final" | "subproduto" }[]
+}
+export const ALTA_FORTE = 10 // % no mês
+export async function altasDoMes(estab: string): Promise<AltaMes[] | null> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("altas_do_mes", { p_estab: estab })
+  return error ? null : ((data ?? []) as AltaMes[])
+}
+// Fora desta faixa, costuma ser embalagem ou unidade diferente entre notas: "conferir unidade"
+export const variacaoSuspeita = (pct: number | null | undefined) => pct != null && (Number(pct) > 100 || Number(pct) < -40)
 
 // Para os avisos nas listas: mesma regra dos alertas, sobre a variação que o banco já calculou
 export function emAlerta(v: { variacao_pct: number | null; data_referencia: string | null } | undefined): boolean {

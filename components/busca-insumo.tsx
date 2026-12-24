@@ -10,7 +10,7 @@ type Opcao = { id: string; nome: string }
 // Caixa de busca de insumo: digita para filtrar; se não achar, nada fica marcado
 // e aparece o atalho para cadastrar. Mostra sugestões parecidas com o item da nota.
 export function BuscaInsumo<T extends Opcao>({
-  insumos, valor, aoEscolher, aoCadastrar, referencia, placeholder = "Digite para procurar o insumo…",
+  insumos, valor, aoEscolher, aoCadastrar, referencia, placeholder = "Digite para procurar o insumo…", id,
 }: {
   insumos: T[]
   valor: string
@@ -18,6 +18,7 @@ export function BuscaInsumo<T extends Opcao>({
   aoCadastrar?: (texto: string) => void
   referencia?: string            // descrição do item da nota, para sugerir parecidos
   placeholder?: string
+  id?: string                    // para o rótulo (Campo para=…)
 }) {
   const [texto, setTexto] = useState("")
   const [aberto, setAberto] = useState(false)
@@ -57,7 +58,7 @@ export function BuscaInsumo<T extends Opcao>({
   const total = resultados.length + (temCadastrar ? 1 : 0)
   return (
     <div className="relative">
-      <input
+      <input id={id}
         role="combobox" aria-expanded={aberto} aria-controls={lista} aria-autocomplete="list"
         className={classeCampo} placeholder={placeholder} value={texto}
         onChange={(e) => { setTexto(e.target.value); setAberto(true); setAtivo(0) }}
