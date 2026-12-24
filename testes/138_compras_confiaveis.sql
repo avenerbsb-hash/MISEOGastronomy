@@ -42,8 +42,8 @@ create function pg_temp.custo(p_dias int default 0) returns numeric language sql
 select pg_temp.preco(60, 75, 'manual');
 select pg_temp.ok('só a compra: vale a compra', pg_temp.custo() = 75);
 select pg_temp.preco(10, 82, 'referencia');
-select pg_temp.ok('referência mais nova que a compra: vale a referência', pg_temp.custo() = 82, pg_temp.custo()::text);
-select pg_temp.ok('o anterior é a compra antiga', round(calc.custo_insumo_anterior(pg_temp.i(), '00000000-0000-0000-0000-000000001380') * 1000, 2) = 75);
+select pg_temp.ok('referência mais nova não toma o lugar da compra real', pg_temp.custo() = 75, pg_temp.custo()::text);
+select pg_temp.ok('sem outra compra, o anterior é a referência', round(calc.custo_insumo_anterior(pg_temp.i(), '00000000-0000-0000-0000-000000001380') * 1000, 2) = 82);
 select pg_temp.ok('venda de 20 dias atrás mantém o custo da época', pg_temp.custo(20) = 75);
 select pg_temp.preco(10, 80, 'manual');
 select pg_temp.ok('no mesmo dia, a compra vence a referência', pg_temp.custo() = 80);

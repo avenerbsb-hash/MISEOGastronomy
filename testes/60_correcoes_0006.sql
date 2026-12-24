@@ -9,13 +9,13 @@ language plpgsql as $$ begin
 end $$;
 
 -- ---------------------------------------------------------------------
-\echo '== 4. Vale o preço mais recente: compra ou referência (regra confirmada em 24/12, 0058)'
+\echo '== 4. Compra própria prevalece sobre referência'
 -- No teste 50 o Recreio recebeu a carne do Alma como referência (R$ 60/kg, 10/10).
--- Uma compra própria mais antiga (20/09, R$ 55/kg) não muda o custo; no mesmo dia da referência, a compra vence.
+-- Agora entra uma compra própria do Recreio, mais antiga (20/09, R$ 55/kg).
 insert into historico_precos (insumo_id, estabelecimento_id, data_compra, quantidade, unidade, valor_total, status)
 values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000e2', '2026-09-20', 10, 'kg', 550, 'validado');
-select pg_temp.ok('carne no Recreio: a referência mais nova (R$ 60/kg) vale mais que a compra antiga',
-  round(calc.custo_insumo('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000e2') * 1000, 2) = 60.00);
+select pg_temp.ok('carne no Recreio usa a compra própria (R$ 55/kg), não a referência mais nova',
+  round(calc.custo_insumo('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000e2') * 1000, 2) = 55.00);
 select pg_temp.ok('sem compra própria, a referência continua valendo (kit mojito R$ 4,00)',
   round(calc.custo_insumo('00000000-0000-0000-0000-0000000000c7', '00000000-0000-0000-0000-0000000000e2'), 2) = 4.00);
 
