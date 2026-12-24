@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
-import { exigirCustos, exigirGerencia } from "@/lib/sessao"
+import { ehGestor, exigirCustos, exigirGerencia } from "@/lib/sessao"
 import { traduzirErro } from "@/lib/erros"
 import { decimal, opcional, texto } from "@/lib/esquemas"
 import type { Estado } from "@/components/form-acao"
@@ -85,6 +85,29 @@ export async function restaurarFicha(receitaId: string): Promise<Estado> {
   revalidatePath("/fichas", "layout")
   revalidatePath("/cmv")
   return { ok: "Ficha restaurada. Para voltar ao cardápio, reative o item no Painel de CMV → Desativados." }
+}
+
+// Esconder (ou mostrar de novo) a ficha só na casa escolhida: as outras casas não mudam (0053)
+async function ocultarNaCasa(receitaId: string, ocultar: boolean): Promise<Estado> {
+  const s = await exigirCustos()
+  if (!ehGestor(s)) return { erro: "Só o administrador ou o gestor da casa pode esconder uma ficha." }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("ocultar_ficha", { p_receita: receitaId, p_estab: s.casa.id, p_ocultar: ocultar })
+  if (error) return { erro: traduzirErro(error) }
+  revalidatePath("/fichas", "layout")
+  revalidatePath("/alertas")
+  revalidatePath("/inicio")
+  return { ok: ocultar ? "Ficha escondida nesta casa." : "Ficha de volta à lista desta casa." }
+}
+
+export async function esconderFicha(receitaId: string): Promise<Estado> {
+  const r = await ocultarNaCasa(receitaId, true)
+  if (r?.erro) return r
+  redirect("/fichas")
+}
+
+export async function mostrarFicha(receitaId: string): Promise<Estado> {
+  return ocultarNaCasa(receitaId, false)
 }
 
 // ------------------------------------------------------------------ nova ficha (receita final + versão 1 em rascunho)

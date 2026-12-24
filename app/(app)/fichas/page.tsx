@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { FileDown, Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { precosDasFichas, type PrecoFicha } from "./dados"
+import { fichasOcultas, precosDasFichas, type PrecoFicha } from "./dados"
 import { BuscaLista } from "@/components/busca-lista"
 import { custosDasReceitas, daCasa, emAlerta, variacoesDasReceitas, visivelNaCasa, type VariacaoReceita } from "@/lib/dados"
 import { AvisoAlertas } from "@/components/aviso-alertas"
@@ -40,40 +40,45 @@ function grupoDa(categoria: string | undefined): string {
   return c.startsWith("Drinks") ? "drinks" : COMIDA.has(c) ? "comida" : BEBIDAS.has(c) ? "bebidas" : "outros"
 }
 
-export default async function Fichas({ searchParams }: { searchParams: Promise<{ ordem?: string; q?: string; tipo?: string; cardapio?: string; excluidas?: string }> }) {
+export default async function Fichas({ searchParams }: { searchParams: Promise<{ ordem?: string; q?: string; tipo?: string; cardapio?: string; excluidas?: string; escondidas?: string }> }) {
   const s = await exigirProducao()
   const custos = podeVerCustos(s)
-  const { ordem, q = "", tipo: tipoBruto = "", cardapio = "", excluidas = "" } = await searchParams
+  const { ordem, q = "", tipo: tipoBruto = "", cardapio = "", excluidas = "", escondidas = "" } = await searchParams
   const verExcluidas = excluidas === "sim"
+  const verEscondidas = escondidas === "sim" && !verExcluidas
   const tipo = GRUPOS.some((g) => g.valor === tipoBruto) ? tipoBruto : ""
   const termo = q.trim().replace(/[%,()]/g, " ")
   const supabase = await createClient()
   // sem busca, só as fichas da casa (compartilhadas ou dela); custo, preço e meta vêm juntos
   const consulta = supabase.from("receitas").select("id, codigo, nome, categoria_id, ativo, estabelecimento_id, versoes_receita(numero, status)")
     .eq("tipo", "final").order("nome")
-  const [{ data }, cats, [precos, variacoes], { data: casaMeta }] = await Promise.all([
+  const [{ data }, cats, [precos, variacoes], { data: casaMeta }, ocultas] = await Promise.all([
     consulta.or(termo ? `nome.ilike.%${termo}%,codigo.ilike.%${termo}%` : daCasa(s.casa.id)),
     categorias("receita"),
     // Produção não busca custo nem preço
     custos ? Promise.all([precosDasFichas(s.casa.id), variacoesDasReceitas(s.casa.id, "final")]) : [new Map<string, PrecoFicha>(), new Map<string, VariacaoReceita>()],
     // meta de CMV da casa (30% quando não definida): CMV acima dela fica vermelho
     custos ? supabase.from("estabelecimentos").select("cmv_alvo_padrao").eq("id", s.casa.id).maybeSingle() : { data: null },
+    fichasOcultas(s.casa.id),
   ])
   const nomes = nomesCategorias(cats)
   // fichas excluídas (ativo = false) só aparecem em "Ver excluídas"
   const lidasTodas = ((data ?? []) as Receita[]).filter((r) => visivelNaCasa(r.estabelecimento_id, s.casa.id))
   const nExcluidas = lidasTodas.filter((r) => !r.ativo).length
-  const lidas = lidasTodas.filter((r) => r.ativo !== verExcluidas)
+  // fichas que esta casa escondeu (0053) só aparecem em "Ver escondidas"
+  const ativas = lidasTodas.filter((r) => r.ativo)
+  const nEscondidas = ativas.filter((r) => ocultas.has(r.id)).length
+  const lidas = verExcluidas ? lidasTodas.filter((r) => !r.ativo) : ativas.filter((r) => ocultas.has(r.id) === verEscondidas)
   const meta = Number(casaMeta?.cmv_alvo_padrao ?? 30)
   // "só no cardápio": esconde fichas sem item ativo no cardápio da casa
-  const soCardapio = custos && cardapio === "sim" && !verExcluidas
+  const soCardapio = custos && cardapio === "sim" && !verExcluidas && !verEscondidas
   const todas = soCardapio ? lidas.filter((r) => precos.has(r.id)) : lidas
   const foraDoCardapio = custos ? lidas.filter((r) => !precos.has(r.id)).length : 0
   const grupo = new Map(todas.map((r) => [r.id, grupoDa(r.categoria_id ? nomes.get(r.categoria_id) : undefined)]))
   const conta = (g: string) => (g ? todas.filter((r) => grupo.get(r.id) === g).length : todas.length)
   const receitas = tipo ? todas.filter((r) => grupo.get(r.id) === tipo) : todas
   // links que mantêm busca, ordem, tipo e "só no cardápio"
-  const href = (mudar: { ordem?: string; tipo?: string; cardapio?: string; excluidas?: string }) => {
+  const href = (mudar: { ordem?: string; tipo?: string; cardapio?: string; excluidas?: string; escondidas?: string }) => {
     const p = new URLSearchParams()
     const o = mudar.ordem ?? (ordem === "cmv" ? "cmv" : "")
     const tp = mudar.tipo ?? tipo
@@ -83,6 +88,7 @@ export default async function Fichas({ searchParams }: { searchParams: Promise<{
     if (tp) p.set("tipo", tp)
     if (cd) p.set("cardapio", cd)
     if (mudar.excluidas ?? (verExcluidas ? "sim" : "")) p.set("excluidas", "sim")
+    if (mudar.escondidas ?? (verEscondidas ? "sim" : "")) p.set("escondidas", "sim")
     const qs = p.toString()
     return qs ? `/fichas?${qs}` : "/fichas"
   }
@@ -118,13 +124,19 @@ export default async function Fichas({ searchParams }: { searchParams: Promise<{
 
       <AvisoAlertas quantidade={[...variacoes.values()].filter(emAlerta).length} um="ficha técnica subiu" varios="fichas técnicas subiram" ancora="fichas" />
 
-      <BuscaLista q={q} placeholder="Buscar ficha por nome ou código" manter={ordem === "cmv" || tipo || soCardapio || verExcluidas
-        ? { ...(ordem === "cmv" ? { ordem: "cmv" } : {}), ...(tipo ? { tipo } : {}), ...(soCardapio ? { cardapio: "sim" } : {}), ...(verExcluidas ? { excluidas: "sim" } : {}) } : undefined} />
+      <BuscaLista q={q} placeholder="Buscar ficha por nome ou código" manter={ordem === "cmv" || tipo || soCardapio || verExcluidas || verEscondidas
+        ? { ...(ordem === "cmv" ? { ordem: "cmv" } : {}), ...(tipo ? { tipo } : {}), ...(soCardapio ? { cardapio: "sim" } : {}), ...(verExcluidas ? { excluidas: "sim" } : {}), ...(verEscondidas ? { escondidas: "sim" } : {}) } : undefined} />
 
       {verExcluidas ? (
         <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
           <span><b>Fichas excluídas</b> · abra a ficha para restaurar.</span>
           <Link href={href({ excluidas: "", cardapio: "" })} className="underline">Voltar para as fichas</Link>
+        </p>
+      ) : null}
+      {verEscondidas ? (
+        <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+          <span><b>Fichas escondidas em {s.casa.nome}</b> · abra a ficha para mostrar de novo. Nas outras casas nada muda.</span>
+          <Link href={href({ escondidas: "", cardapio: "" })} className="underline">Voltar para as fichas</Link>
         </p>
       ) : null}
 
@@ -137,7 +149,7 @@ export default async function Fichas({ searchParams }: { searchParams: Promise<{
           </Link>
         ))}
       </nav>
-      {custos && !verExcluidas ? (
+      {custos && !verExcluidas && !verEscondidas ? (
         <Link href={href({ cardapio: soCardapio ? "" : "sim" })} role="switch" aria-checked={soCardapio}
           className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm hover:bg-muted">
           <span aria-hidden className={cn("relative h-4 w-7 rounded-full transition-colors", soCardapio ? "bg-foreground" : "bg-muted-foreground/30")}>
@@ -150,7 +162,7 @@ export default async function Fichas({ searchParams }: { searchParams: Promise<{
       </div>
 
       {receitas.length === 0 ? (
-        <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">{verExcluidas ? "Nenhuma ficha excluída." : q || tipo || soCardapio ? "Nenhuma ficha encontrada." : "Nenhuma ficha cadastrada."}</p>
+        <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">{verExcluidas ? "Nenhuma ficha excluída." : verEscondidas ? "Nenhuma ficha escondida." : q || tipo || soCardapio ? "Nenhuma ficha encontrada." : "Nenhuma ficha cadastrada."}</p>
       ) : (
         <div className="overflow-hidden rounded-xl border">
           {custos ? (
@@ -213,9 +225,10 @@ export default async function Fichas({ searchParams }: { searchParams: Promise<{
           </ul>
         </div>
       )}
-      {!verExcluidas && nExcluidas > 0 ? (
-        <p className="text-sm text-muted-foreground">
-          <Link href={href({ excluidas: "sim", cardapio: "" })} className="underline">Ver fichas excluídas ({nExcluidas})</Link>
+      {!verExcluidas && !verEscondidas && (nExcluidas > 0 || nEscondidas > 0) ? (
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          {nEscondidas > 0 ? <Link href={href({ escondidas: "sim", cardapio: "" })} className="underline">Ver fichas escondidas nesta casa ({nEscondidas})</Link> : null}
+          {nExcluidas > 0 ? <Link href={href({ excluidas: "sim", cardapio: "" })} className="underline">Ver fichas excluídas ({nExcluidas})</Link> : null}
         </p>
       ) : null}
     </div>

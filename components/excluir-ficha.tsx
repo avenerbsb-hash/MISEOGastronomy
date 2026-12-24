@@ -44,3 +44,29 @@ export function FichaExcluida({ acao, podeRestaurar }: { acao: (estado: Estado) 
     </form>
   )
 }
+
+// Esconder a ficha só na casa escolhida (0053): as outras casas não mudam
+export function EsconderFicha({ acao, casa }: { acao: (estado: Estado) => Promise<Estado>; casa: string }) {
+  const [estado, enviar] = useActionState(acao, null)
+  return (
+    <form action={enviar} className="grid gap-1 text-sm">
+      <BotaoEnviar variant="outline" className="h-9 justify-self-start px-3 text-sm" enviando="Escondendo…">Esconder só nesta casa</BotaoEnviar>
+      <p className="text-xs text-muted-foreground">Sai da lista de {casa}. Nas outras casas nada muda.</p>
+      {estado?.erro && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-destructive">{estado.erro}</p>}
+    </form>
+  )
+}
+
+// Aviso no topo de uma ficha escondida na casa, com o botão para mostrar de novo
+export function FichaEscondida({ acao, casa, podeMostrar }: { acao: (estado: Estado) => Promise<Estado>; casa: string; podeMostrar: boolean }) {
+  const [estado, enviar] = useActionState(acao, null)
+  return (
+    <form action={enviar} className="mb-3 grid gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span><b>Ficha escondida em {casa}.</b> Não aparece na lista desta casa; nas outras, nada muda.</span>
+        {podeMostrar ? <BotaoEnviar variant="outline" className="h-8 px-3 text-sm" enviando="Mostrando…">Mostrar de novo</BotaoEnviar> : null}
+      </div>
+      {estado?.erro && <p role="alert" className="text-destructive">{estado.erro}</p>}
+    </form>
+  )
+}

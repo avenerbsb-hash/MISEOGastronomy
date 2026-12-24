@@ -20,3 +20,10 @@ export async function precosDasFichas(casaId: string): Promise<Map<string, Preco
   }
   return mapa
 }
+
+// Fichas que a casa escondeu da própria lista (0053); sem a migração, nenhuma
+export async function fichasOcultas(casaId: string): Promise<Set<string>> {
+  const supabase = await createClient()
+  const { data } = await supabase.from("fichas_ocultas").select("receita_id").eq("estabelecimento_id", casaId)
+  return new Set((data ?? []).map((l) => l.receita_id as string))
+}
