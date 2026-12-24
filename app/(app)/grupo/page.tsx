@@ -36,11 +36,11 @@ export default async function Grupo() {
     ])
     const v = ((atual.data ?? []) as Venda[])[0], a = ((antes.data ?? []) as Venda[])[0]
     const cmv = v?.cmv_real_pct != null ? Number(v.cmv_real_pct) : null
-    const meta = c.meta_pct != null ? Number(c.meta_pct) : null
+    const meta = Number(c.meta_pct ?? 30) // sem meta própria vale o padrão, como no resto do app
     return {
       ...c, meta, cmv, falhou: !!atual.error, vendas: Number(v?.vendas_sem_servico ?? 0), comCusto: Number(v?.vendas_com_custo ?? 0), custo: Number(v?.custo_real ?? 0),
       cobertura: v?.cobertura_pct ?? null, variacao: cmv != null && a?.cmv_real_pct != null ? Math.round((cmv - Number(a.cmv_real_pct)) * 10) / 10 : null,
-      desvio: cmv != null && meta != null ? cmv - meta : null,
+      desvio: cmv != null ? cmv - meta : null,
     }
   }))
   casas.sort((x, y) => (y.desvio ?? -999) - (x.desvio ?? -999) || x.nome.localeCompare(y.nome, "pt-BR"))
@@ -74,7 +74,7 @@ export default async function Grupo() {
                   <span className="font-semibold">{c.nome}</span>
                   <span className="text-right">
                     <span className={cn("block text-xl font-semibold tabular-nums", c.desvio == null ? "text-muted-foreground" : c.desvio > 0 ? "text-alta" : "text-queda")}>
-                      {c.falhou ? "falhou" : c.cmv == null ? "sem vendas" : percentual(c.cmv)}
+                      {c.falhou ? "falhou" : c.cmv == null ? (c.vendas > 0 ? "sem custo" : "sem vendas") : percentual(c.cmv)}
                     </span>
                     <span className="block text-xs text-muted-foreground">
                       meta {percentual(c.meta)}{c.variacao ? ` · ${c.variacao > 0 ? "▲ +" : "▼ −"}${numero(Math.abs(c.variacao))} p.p.` : ""}
@@ -83,7 +83,7 @@ export default async function Grupo() {
                 </span>
                 <span className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm sm:grid-cols-4">
                   <Dado rotulo="Vendas" valor={reais(c.vendas)} />
-                  <Dado rotulo="Vendas com custo" valor={percentual(c.cobertura)} />
+                  <Dado rotulo="Vendas com custo" valor={percentual(c.cobertura)} alerta={c.vendas > 0 && Number(c.cobertura ?? 0) < 50} />
                   <Dado rotulo="Itens acima da meta" valor={`${c.itens_acima} de ${c.itens_cardapio}`} />
                   <Dado rotulo="Compras p/ conferir" valor={numero(c.compras_para_conferir)} alerta={c.compras_para_conferir > 0} />
                 </span>
