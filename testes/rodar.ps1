@@ -90,6 +90,7 @@ try {
   P aceite  'testes/138_compras_confiaveis.sql'
   P aceite  'testes/139_vendas_e_altas.sql'
   P aceite  'testes/140_grupo.sql'
+  P aceite  'testes/141_custo_vendas_antigas.sql'
   P aceite  'testes/121_funcoes_so_com_login.sql'
   P seed    'supabase/seed/01_insumos_giuli.sql'
   P seed    'testes/20_seed_giuli.sql'

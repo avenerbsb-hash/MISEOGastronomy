@@ -57,6 +57,7 @@ $P -d aceite -f testes/137_acerto_inventario.sql 2>&1 | filtro
 $P -d aceite -f testes/138_compras_confiaveis.sql 2>&1 | filtro
 $P -d aceite -f testes/139_vendas_e_altas.sql 2>&1 | filtro
 $P -d aceite -f testes/140_grupo.sql 2>&1 | filtro
+$P -d aceite -f testes/141_custo_vendas_antigas.sql 2>&1 | filtro
 $P -d aceite -f testes/121_funcoes_so_com_login.sql 2>&1 | filtro
 $P -d seed -f supabase/seed/01_insumos_giuli.sql 2>&1 | filtro
 $P -d seed -f testes/20_seed_giuli.sql 2>&1 | filtro
