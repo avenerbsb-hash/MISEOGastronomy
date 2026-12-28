@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --import ./testes/unidade/alias.mjs --test \"testes/unidade/*.test.mjs\" \"testes/unidade/*.test.ts\""
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

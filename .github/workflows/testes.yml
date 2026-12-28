@@ -41,8 +41,8 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npx eslint app components lib
-      - name: Testes do leitor de números e da NF-e
-        run: node --test "testes/unidade/*.test.mjs"
+      - name: Testes do leitor de números, da NF-e e das contas de Compras
+        run: npm test
       - name: Compilar (endereço e chave de mentira, só para o build)
         run: npm run build
         env:
