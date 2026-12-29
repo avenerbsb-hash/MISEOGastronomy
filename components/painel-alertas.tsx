@@ -19,8 +19,8 @@ const porNome = (a: string, b: string) => a.localeCompare(b, "pt-BR")
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 // colunas no computador
-const COL_INSUMO = "md:grid-cols-[minmax(0,1.3fr)_6.5rem_6.5rem_6rem_5rem_minmax(0,1.5fr)]"
-const COL_FICHA = "md:grid-cols-[minmax(0,1.5fr)_6.5rem_6.5rem_6rem_9rem_6rem]"
+const COL_INSUMO = "md:grid-cols-[minmax(0,1.3fr)_6.5rem_6.5rem_6rem_5rem_minmax(0,1.5fr)] print:grid-cols-[minmax(0,1.3fr)_6.5rem_6.5rem_6rem_5rem_minmax(0,1.5fr)]"
+const COL_FICHA = "md:grid-cols-[minmax(0,1.5fr)_6.5rem_6.5rem_6rem_9rem_6rem] print:grid-cols-[minmax(0,1.5fr)_6.5rem_6.5rem_6rem_9rem_6rem]"
 
 export function PainelAlertas({ insumos, fichas, dias, erro = false, meta = 30, uso = "", ordem = "relevancia" }: {
   insumos: AltaMes[]; fichas: AlertaFicha[]; dias: number; casa?: string; erro?: boolean; meta?: number; uso?: string; ordem?: OrdemAlerta
@@ -51,13 +51,13 @@ export function PainelAlertas({ insumos, fichas, dias, erro = false, meta = 30, 
     return qs ? `/alertas?${qs}` : "/alertas"
   }
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4 print:break-before-page">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold">Altas de insumos, fichas e preparos</h2>
           <p className="text-sm text-muted-foreground">Insumos: média do mês. Fichas e preparos: última compra, com alta acima de {LIMITE_ALERTA}% nos últimos {dias} dias</p>
         </div>
-        <nav className="flex gap-1.5 text-sm" aria-label="Período">
+        <nav className="flex gap-1.5 text-sm print:hidden" aria-label="Período">
           {PERIODOS.map((p) => (
             <Link key={p} href={link({ dias: p })} aria-current={p === dias ? "page" : undefined}
               className={cn("inline-flex min-h-11 items-center rounded-full border px-3", p === dias ? "border-foreground bg-foreground text-background" : "hover:bg-muted")}>
@@ -75,7 +75,7 @@ export function PainelAlertas({ insumos, fichas, dias, erro = false, meta = 30, 
         <Resumo numero={subprodutos.length} rotulo={subprodutos.length === 1 ? "preparo subiu" : "preparos subiram"} href="#subprodutos" />
       </div>
 
-      <nav aria-label="Organizar" className="flex flex-wrap items-center gap-1.5 text-sm">
+      <nav aria-label="Organizar" className="print:hidden flex flex-wrap items-center gap-1.5 text-sm">
         <span className="text-muted-foreground">Organizar por:</span>
         {(Object.keys(ORDENS_ALERTA) as OrdemAlerta[]).map((o) => (
           <Link key={o} href={link({ ordem: o })} aria-current={ordem === o ? "page" : undefined} title={ORDENS_ALERTA[o].dica}
@@ -86,7 +86,8 @@ export function PainelAlertas({ insumos, fichas, dias, erro = false, meta = 30, 
       </nav>
 
       <Secao id="insumos" titulo="Insumos" descricao={`Preço médio de ${nomeMes(insumos[0]?.mes ?? "") || "este mês"} contra o mês anterior, a mesma conta do Início · ${ORDENS_ALERTA[ordem].dica}. Insumo sem compra em um dos dois meses não entra.`}>
-        <div className="flex flex-wrap gap-1.5">
+        <p className="hidden text-sm print:block">{uso === "todos" ? "Todos os insumos" : "Só os que afetam fichas"} · {ordenados.length}</p>
+        <div className="flex flex-wrap gap-1.5 print:hidden">
           <Link href={link({ uso: "todos" })} aria-current={uso === "todos" ? "page" : undefined}
             className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm", uso === "todos" ? "border-foreground bg-foreground text-background" : "hover:bg-muted")}>
             Todos <span className="tabular-nums opacity-70">{insumos.length}</span>
@@ -104,19 +105,19 @@ export function PainelAlertas({ insumos, fichas, dias, erro = false, meta = 30, 
                 const qtd = a.qtd_fichas + a.qtd_subprodutos
                 const chips = a.receitas.slice(0, 3)
                 return (
-                  <li key={a.insumo_id} className={cn("grid gap-1 px-4 py-3 md:items-center md:gap-3", COL_INSUMO, !qtd && "bg-muted/30")}>
+                  <li key={a.insumo_id} className={cn("grid break-inside-avoid gap-1 px-4 py-3 md:items-center md:gap-3 print:items-center print:gap-3 print:py-1.5", COL_INSUMO, !qtd && "bg-muted/30")}>
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <Link href={`/insumos/${a.insumo_id}`} className="min-w-0 truncate font-medium hover:underline">{a.insumo}</Link>
-                      <span className="shrink-0 md:hidden"><Alta pct={a.variacao_mensal_pct} /></span>
+                      <span className="shrink-0 md:hidden print:hidden"><Alta pct={a.variacao_mensal_pct} /></span>
                     </div>
                     {/* celular: antes → agora · data */}
-                    <div className="text-sm tabular-nums text-muted-foreground md:hidden">
+                    <div className="text-sm tabular-nums text-muted-foreground md:hidden print:hidden">
                       {custoPorUnidade(a.media_mes_anterior, a.dimensao)} → <b className="text-foreground">{custoPorUnidade(a.media_mes, a.dimensao)}</b> · {dataCurta(a.data_ultima_compra)}
                     </div>
-                    <span className="hidden text-right text-sm tabular-nums text-muted-foreground md:block">{custoPorUnidade(a.media_mes_anterior, a.dimensao)}</span>
-                    <span className="hidden text-right text-sm font-semibold tabular-nums md:block">{custoPorUnidade(a.media_mes, a.dimensao)}</span>
-                    <span className="hidden text-right md:block"><Alta pct={a.variacao_mensal_pct} /></span>
-                    <span className="hidden text-right text-xs tabular-nums text-muted-foreground md:block">{dataCurta(a.data_ultima_compra)}</span>
+                    <span className="hidden text-right text-sm tabular-nums text-muted-foreground md:block print:block">{custoPorUnidade(a.media_mes_anterior, a.dimensao)}</span>
+                    <span className="hidden text-right text-sm font-semibold tabular-nums md:block print:block">{custoPorUnidade(a.media_mes, a.dimensao)}</span>
+                    <span className="hidden text-right md:block print:block"><Alta pct={a.variacao_mensal_pct} /></span>
+                    <span className="hidden text-right text-xs tabular-nums text-muted-foreground md:block print:block">{dataCurta(a.data_ultima_compra)}</span>
                     <div className="flex min-w-0 flex-wrap items-center gap-1 text-xs">
                       {qtd === 0 ? <span className="text-muted-foreground">Não é usado em ficha aprovada</span> : (
                         <>
@@ -172,7 +173,7 @@ function Secao({ id, titulo, descricao, children }: { id: string; titulo: string
 
 function Cabecalho({ colunas, titulos }: { colunas: string; titulos: string[] }) {
   return (
-    <div className={cn("hidden gap-3 border-b bg-muted/50 px-4 py-2 text-xs text-muted-foreground md:grid", colunas)}>
+    <div className={cn("hidden gap-3 border-b bg-muted/50 px-4 py-2 text-xs text-muted-foreground md:grid print:grid", colunas)}>
       {titulos.map((t, k) => <span key={t} className={k > 0 && k < titulos.length - (titulos[titulos.length - 1] === "Afeta" ? 1 : 0) ? "text-right" : ""}>{t}</span>)}
     </div>
   )
@@ -214,24 +215,24 @@ function ListaFichas({ itens, meta, ordem }: { itens: AlertaFicha[]; meta: numbe
             </span>
           ) : ehFinal ? <span className="text-xs text-muted-foreground">sem preço</span> : null
           return (
-            <li key={f.receita_id} className={cn("grid gap-1 px-4 py-3 md:items-center md:gap-3", COL_FICHA)}>
+            <li key={f.receita_id} className={cn("grid break-inside-avoid gap-1 px-4 py-3 md:items-center md:gap-3 print:items-center print:gap-3 print:py-1.5", COL_FICHA)}>
               <div className="min-w-0">
                 <div className="flex items-start justify-between gap-2">
                   <Link href={ehFinal ? `/fichas/${f.receita_id}` : `/subprodutos/${f.receita_id}`} className="min-w-0 truncate font-medium hover:underline">{f.nome}</Link>
-                  <span className="shrink-0 md:hidden"><BadgeVariacao sinal="vermelho" pct={f.variacao_pct} /></span>
+                  <span className="shrink-0 md:hidden print:hidden"><BadgeVariacao sinal="vermelho" pct={f.variacao_pct} /></span>
                 </div>
-                {f.insumos ? <div className="truncate text-xs text-muted-foreground" title={f.insumos}>Subiu por: {f.insumos}</div> : null}
+                {f.insumos ? <div className="truncate text-xs text-muted-foreground print:whitespace-normal" title={f.insumos}>Subiu por: {f.insumos}</div> : null}
               </div>
               {/* celular */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums text-muted-foreground md:hidden">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums text-muted-foreground md:hidden print:hidden">
                 <span>{valor(f.custo_anterior)} → <b className="text-foreground">{valor(f.custo_atual)}</b></span>
                 {cmv ? <span>CMV {cmv}</span> : null}
               </div>
-              <span className="hidden text-right text-sm tabular-nums text-muted-foreground md:block">{valor(f.custo_anterior)}</span>
-              <span className="hidden text-right text-sm font-semibold tabular-nums md:block">{valor(f.custo_atual)}</span>
-              <span className="hidden text-right md:block"><BadgeVariacao sinal="vermelho" pct={f.variacao_pct} /></span>
-              <span className="hidden text-right text-sm md:block">{cmv}</span>
-              <span className="hidden text-right text-sm tabular-nums md:block">{ehFinal && f.preco_venda != null ? reais(f.preco_venda) : ""}</span>
+              <span className="hidden text-right text-sm tabular-nums text-muted-foreground md:block print:block">{valor(f.custo_anterior)}</span>
+              <span className="hidden text-right text-sm font-semibold tabular-nums md:block print:block">{valor(f.custo_atual)}</span>
+              <span className="hidden text-right md:block print:block"><BadgeVariacao sinal="vermelho" pct={f.variacao_pct} /></span>
+              <span className="hidden text-right text-sm md:block print:block">{cmv}</span>
+              <span className="hidden text-right text-sm tabular-nums md:block print:block">{ehFinal && f.preco_venda != null ? reais(f.preco_venda) : ""}</span>
             </li>
           )
         })}

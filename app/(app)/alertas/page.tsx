@@ -1,8 +1,11 @@
 import type { Metadata } from "next"
 import { createClient } from "@/lib/supabase/server"
 import { exigirCustos } from "@/lib/sessao"
+import { dataHora } from "@/lib/formato"
 import { alertasDaCasa, altasDoMes, DIAS_ALERTA } from "@/lib/dados"
 import { ORDENS_ALERTA, PainelAlertas, PERIODOS, type OrdemAlerta } from "@/components/painel-alertas"
+import { BotaoImprimir } from "@/components/botao-imprimir"
+import { LogoCasa } from "@/components/logo-casa"
 import { AlertasNiveis, JANELAS, NOMES_GRUPO, type AlertaNivel } from "@/components/alertas-niveis"
 
 export const metadata: Metadata = { title: "Alertas" }
@@ -26,7 +29,16 @@ export default async function Alertas({ searchParams }: {
   ])
   return (
     <div className="grid gap-8">
-      <h1 className="-mb-5 text-xl font-semibold">Alertas</h1>
+      {/* folha deitada: as tabelas largas saem iguais às do computador, mesmo imprimindo do celular */}
+      <style>{"@media print { @page { size: A4 landscape; margin: 10mm; } }"}</style>
+      <div className="-mb-5 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">Alertas</h1>
+        <div className="print:hidden"><BotaoImprimir>Imprimir</BotaoImprimir></div>
+        <div className="hidden w-full print:block">
+          <LogoCasa url={s.casa.logo} nome={s.casa.nome} className="h-12" />
+          <p className="text-xs text-muted-foreground">MISEO · {s.casa.nome} · gerado em {dataHora(new Date().toISOString())}</p>
+        </div>
+      </div>
       <AlertasNiveis linhas={(niveis.data ?? []) as AlertaNivel[]} janela={janela} nivel={nivel} grupo={grupo} erro={!!niveis.error} />
       <PainelAlertas insumos={altas ?? []} fichas={fichas} dias={dias} casa={s.casa.nome} erro={erro || !altas}
         meta={Number(casa?.cmv_alvo_padrao ?? 30)} uso={sp.uso === "todos" ? "todos" : ""}
