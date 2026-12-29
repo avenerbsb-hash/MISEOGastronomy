@@ -28,7 +28,7 @@ export type ItemMenu = {
   icone: NomeIcone
   contador?: number
   aviso?: string
-  ativoEm?: string[]  // outros endereços que acendem este item (ex.: /porcionados/* acende Proteínas)
+  ativoEm?: string[]  // outros endereços que acendem este item (ex.: /porcionados/* acende Carnes)
   exceto?: string[]   // endereços que não acendem (ex.: /porcionados/inicio é Tarefas do setor)
 }
 export type GrupoMenu = { id: string; rotulo: string; itens: ItemMenu[] }

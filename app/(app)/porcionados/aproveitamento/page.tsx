@@ -2,17 +2,15 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { exigirGerencia } from "@/lib/sessao"
-import { dataCurta, dataHora, hojeSP, percentual, reais } from "@/lib/formato"
+import { dataCurta, dataHora, diasAntes, hojeSP, percentual, reais } from "@/lib/formato"
 import { cn } from "@/lib/utils"
 import { Entrada } from "@/components/campos"
 import { Button } from "@/components/ui/button"
-import { peso, qtd, type Controle } from "../formatos"
-import { agrupar, foraDoNormal, somar, type Caixa, type Soma } from "./calculo"
+import { VoltarCarnes } from "../comum"
+import { peso, qtd } from "../formatos"
+import { agrupar, foraDoNormal, resumoPerdas, somar, type Caixa, type Perda, type Soma } from "./calculo"
 
-export const metadata: Metadata = { title: "Aproveitamento das proteínas" }
-
-type Perda = { origem: "saida" | "inventario"; motivo: string; corte_id: string; corte: string; controle: Controle
-  quantidade: number; peso_g: number | null; valor: number | null; referencia: string | null }
+export const metadata: Metadata = { title: "Perdas e rendimento" }
 
 const MOTIVOS: Record<string, string> = {
   vencimento: "Descarte por validade", perda: "Perda no preparo", refeicao_equipe: "Refeição da equipe", cortesia: "Cortesia", outro: "Outro motivo",
@@ -21,12 +19,6 @@ const MOTIVOS: Record<string, string> = {
 const DATA = /^\d{4}-\d{2}-\d{2}$/
 const parte = (x: number, total: number) => (total > 0 ? percentual((x / total) * 100) : "—")
 const pesoSinal = (g: number) => (g < -0.5 ? "−" : "") + peso(Math.abs(Math.round(g)))
-
-function diasAntes(iso: string, dias: number): string {
-  const d = new Date(`${iso}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() - dias)
-  return d.toISOString().slice(0, 10)
-}
 
 // Painel da gerência: como cada proteína foi aproveitada e quanto custou o que se perdeu
 export default async function Aproveitamento({ searchParams }: { searchParams: Promise<{ de?: string; ate?: string }> }) {
@@ -64,14 +56,16 @@ export default async function Aproveitamento({ searchParams }: { searchParams: P
     .sort((a, b) => Math.abs(Number(b.nao_explicado_g)) / Number(b.peso_g) - Math.abs(Number(a.nao_explicado_g)) / Number(a.peso_g))
   const aparasPendentes = ((aparas.data ?? []) as { peso_g: number }[]).reduce((a, x) => a + Number(x.peso_g), 0)
   const semCusto = t.semCusto + perdas.filter((p) => p.valor == null).length
+  const r = resumoPerdas(caixas, perdas)
+  const dinheiro = (v: number | null) => (v == null ? "sem custo" : reais(v))
+  const porProteina = agrupar(caixas, (c) => c.proteina ?? "Sem proteína informada")
 
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-xl font-semibold">Aproveitamento das proteínas</h1>
-        <p className="text-sm text-muted-foreground">
-          Quanto de cada peça virou corte, o que se perdeu no caminho e quanto isso custou. De {dataCurta(de)} a {dataCurta(ate)}.
-        </p>
+        <VoltarCarnes s={s} />
+        <h1 className="text-xl font-semibold">Perdas e rendimento</h1>
+        <p className="text-sm text-muted-foreground">De {dataCurta(de)} a {dataCurta(ate)}.</p>
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -94,17 +88,23 @@ export default async function Aproveitamento({ searchParams }: { searchParams: P
         </form>
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Indicador rotulo="Rendimento" valor={parte(t.cortes, t.peso)} detalhe={`${peso(t.cortes)} de cortes em ${peso(t.peso)}`} />
-        <Indicador rotulo="Não explicado nas peças" valor={t.caixas > 0 && t.semCusto === t.caixas ? "sem custo" : reais(t.valorNaoExplicado)} detalhe={`${pesoSinal(t.naoExplicado)} · ${parte(t.naoExplicado, t.peso)} do peso`}
-          alerta={t.peso > 0 && Math.abs(t.naoExplicado) > 0.05 * t.peso} />
-        <Indicador rotulo="Saídas sem venda" valor={emReais(saidas)} detalhe={`${peso(soma(saidas, "peso_g"))} em descarte, perda, equipe e cortesia`} />
-        <Indicador rotulo="Faltou no inventário" valor={emReais(faltas)} detalhe={inventario[0]?.referencia ?? "Nenhuma diferença apurada no período"} alerta={faltas.length > 0} />
-      </dl>
+      <section className="grid gap-4 rounded-2xl border bg-card p-4 sm:p-5" aria-label="Saiu sem virar venda">
+        <div>
+          <h2 className="text-sm text-muted-foreground">Saiu sem virar venda</h2>
+          <p className="text-3xl font-semibold tabular-nums">{dinheiro(r.total)}</p>
+        </div>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <Parte rotulo="Sumiu no corte das peças" valor={dinheiro(r.acougue)}
+            detalhe={`${t.naoExplicado < -0.5 ? "Sobrou" : "Faltou"} ${peso(Math.abs(Math.round(t.naoExplicado)))} · ${parte(Math.abs(t.naoExplicado), t.peso)} do peso`}
+            alerta={t.peso > 0 && t.naoExplicado > 0.05 * t.peso} />
+          <Parte rotulo="Saídas registradas" valor={dinheiro(r.saidas)} detalhe={`${peso(soma(saidas, "peso_g"))} em descarte, perda, equipe e cortesia`} />
+          <Parte rotulo="Faltou na contagem" valor={dinheiro(r.faltas)} detalhe={inventario[0]?.referencia ?? "Nenhuma diferença no período"} alerta={faltas.length > 0} />
+        </dl>
+      </section>
 
       {semCusto ? (
         <p role="note" className="rounded-md bg-muted px-3 py-2 text-sm">
-          {semCusto} registro(s) sem custo ficaram fora dos valores em R$. Falta o preço validado da proteína, a proteína de origem do corte ou o peso médio da unidade.
+          {semCusto === 1 ? "1 registro sem custo ficou" : `${semCusto} registros sem custo ficaram`} fora dos valores em R$. Falta o preço validado da proteína, a proteína de origem do corte ou o peso médio da unidade.
         </p>
       ) : null}
       {aparasPendentes > 0 ? (
@@ -115,14 +115,35 @@ export default async function Aproveitamento({ searchParams }: { searchParams: P
 
       {!caixas.length ? <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">Nenhum beneficiamento neste período.</p> : (
         <>
-          <Tabela titulo="Por proteína" coluna="Proteína" linhas={agrupar(caixas, (c) => c.proteina ?? "Sem proteína informada")} total={t} />
-          <Tabela titulo="Por fornecedor" coluna="Fornecedor" linhas={agrupar(caixas, (c) => c.fornecedor ?? "Sem fornecedor (caixa sem recebimento)")} />
-          <Tabela titulo="Por açougueiro" coluna="Açougueiro" linhas={agrupar(caixas, (c) => c.acougueiro ?? "Sem nome")} />
+          <section className="grid gap-2">
+            <h2 className="text-base font-semibold">Quanto de cada peça virou corte</h2>
+            <ul className="divide-y rounded-2xl border bg-card">
+              {porProteina.map((l) => {
+                const usado = l.peso > 0 ? l.cortes / l.peso : 0
+                const some = l.peso > 0 && Math.abs(l.naoExplicado) > 0.05 * l.peso
+                return (
+                  <li key={l.nome} className="grid gap-1.5 px-4 py-3">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="text-sm font-semibold">{l.nome}</span>
+                      <span className="text-lg font-semibold tabular-nums">{parte(l.cortes, l.peso)}</span>
+                    </span>
+                    <span className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+                      <span className="block h-full rounded-full bg-laranja" style={{ width: `${Math.min(100, Math.round(usado * 100))}%` }} />
+                    </span>
+                    <span className="flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
+                      <span>{peso(l.cortes)} de cortes em {peso(l.peso)}</span>
+                      {some ? <span className="font-semibold text-alta">{l.naoExplicado < 0 ? "sobrou" : "faltou"} {peso(Math.abs(Math.round(l.naoExplicado)))} sem explicação</span> : null}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
 
           <section className="grid gap-2">
-            <h2 className="text-base font-semibold">Caixas para revisar</h2>
+            <h2 className="text-base font-semibold">Retiradas para revisar</h2>
             <p className="text-xs text-muted-foreground">Mais de 5% do peso sem explicação, para mais ou para menos. Abra para ver peça a peça.</p>
-            {!revisar.length ? <p className="text-sm text-queda">Nenhuma caixa fora do normal.</p> : (
+            {!revisar.length ? <p className="text-sm text-queda">Nenhuma retirada fora do normal.</p> : (
               <ul className="divide-y rounded-xl border text-sm">
                 {revisar.map((c) => (
                   <li key={c.producao_id}>
@@ -139,12 +160,21 @@ export default async function Aproveitamento({ searchParams }: { searchParams: P
               </ul>
             )}
           </section>
+
+          <details className="rounded-2xl border">
+            <summary className="flex min-h-12 cursor-pointer items-center px-4 py-2 text-sm font-semibold">Tabelas completas por proteína e por açougueiro</summary>
+            <div className="grid gap-6 border-t p-4">
+              <Tabela titulo="Por proteína" coluna="Proteína" linhas={porProteina} total={t} />
+              {caixas.some((c) => c.fornecedor) ? <Tabela titulo="Por fornecedor" coluna="Fornecedor" linhas={agrupar(caixas, (c) => c.fornecedor ?? "Sem fornecedor")} /> : null}
+              <Tabela titulo="Por açougueiro" coluna="Açougueiro" linhas={agrupar(caixas, (c) => c.acougueiro ?? "Sem nome")} />
+            </div>
+          </details>
         </>
       )}
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <section className="grid gap-2">
-          <h2 className="text-base font-semibold">Saídas sem venda, por motivo</h2>
+          <h2 className="text-base font-semibold">Saídas registradas, por motivo</h2>
           {!porMotivo.length ? <p className="text-sm text-muted-foreground">Nenhuma saída no período.</p> : (
             <ul className="divide-y rounded-xl border text-sm">
               {porMotivo.map(({ m, itens }) => (
@@ -157,7 +187,7 @@ export default async function Aproveitamento({ searchParams }: { searchParams: P
           )}
         </section>
         <section className="grid gap-2">
-          <h2 className="text-base font-semibold">Diferença do último inventário</h2>
+          <h2 className="text-base font-semibold">Diferença da última contagem</h2>
           {!inventario.length ? <p className="text-sm text-muted-foreground">Nenhuma diferença apurada no período.</p> : (
             <ul className="divide-y rounded-xl border text-sm">
               {inventario.map((p) => (
@@ -178,11 +208,11 @@ export default async function Aproveitamento({ searchParams }: { searchParams: P
   )
 }
 
-function Indicador({ rotulo, valor, detalhe, alerta = false }: { rotulo: string; valor: string; detalhe: string; alerta?: boolean }) {
+function Parte({ rotulo, valor, detalhe, alerta = false }: { rotulo: string; valor: string; detalhe: string; alerta?: boolean }) {
   return (
-    <div className={cn("rounded-xl border p-3", alerta && "border-alta/40 bg-alta-fundo/40")}>
+    <div className={cn("rounded-xl bg-muted/60 p-3", alerta && "bg-alta-fundo")}>
       <dt className="text-xs text-muted-foreground">{rotulo}</dt>
-      <dd className={cn("text-xl font-semibold tabular-nums sm:text-2xl", alerta && "text-alta")}>{valor}</dd>
+      <dd className={cn("text-lg font-semibold tabular-nums", alerta && "text-alta")}>{valor}</dd>
       <dd className="text-xs text-muted-foreground">{detalhe}</dd>
     </div>
   )
@@ -209,7 +239,7 @@ function Tabela({ titulo, coluna, linhas, total }: { titulo: string; coluna: str
           <thead className="bg-muted/50 text-xs text-muted-foreground">
             <tr>
               <th className="px-3 py-2 text-left font-normal">{coluna}</th>
-              {["Caixas", "Peso das peças", "Rendimento", "Limpeza", "Aparas", "Não explicado", "Em R$"].map((h) => <th key={h} className="px-2 py-2 text-right font-normal last:pr-3">{h}</th>)}
+              {["Retiradas", "Peso das peças", "Rendimento", "Limpeza", "Aparas", "Não explicado", "Em R$"].map((h) => <th key={h} className="px-2 py-2 text-right font-normal last:pr-3">{h}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y">

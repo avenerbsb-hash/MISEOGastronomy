@@ -44,7 +44,7 @@ export function EntradaFotos({ name = "fotos", rotulo = "Fotos (opcional)", obri
     reduzidas.forEach((f) => dt.items.add(f))
     entrada.files = dt.files
     setMiniaturas(reduzidas.map((f) => URL.createObjectURL(f)))
-    setInfo(`${reduzidas.length} foto(s) pronta(s) para enviar.`)
+    setInfo(reduzidas.length === 1 ? "1 foto pronta para enviar." : `${reduzidas.length} fotos prontas para enviar.`)
   }
   const tem = miniaturas.length > 0
   return (

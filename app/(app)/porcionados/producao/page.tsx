@@ -6,7 +6,7 @@ import { Beef, Play, Plus } from "lucide-react"
 import { dataCurta, dataHora } from "@/lib/formato"
 import { AcaoGrande, GrupoAcoes } from "@/components/acoes-grandes"
 import { lerRascunho } from "../../rascunho"
-import { SeloStatus, type Resumo } from "../comum"
+import { VoltarCarnes, SeloStatus, type Resumo } from "../comum"
 
 export const metadata: Metadata = { title: "Produção do açougue" }
 
@@ -28,6 +28,7 @@ export default async function ProducaoAcougue({ searchParams }: { searchParams: 
   return (
     <div className="mx-auto grid w-full max-w-xl gap-5">
       <div>
+        <VoltarCarnes s={s} />
         <h1 className="text-xl font-semibold">Produção do açougue</h1>
         <p className="text-sm text-muted-foreground">Registre o beneficiamento finalizado. A nutrição confere e só o que ela receber entra no estoque da cozinha.</p>
       </div>
@@ -58,7 +59,7 @@ export default async function ProducaoAcougue({ searchParams }: { searchParams: 
             descricao={`Rascunho salvo em ${dataHora(rascunho.atualizado_em)}`} />
         ) : null}
         <AcaoGrande href="/porcionados/producao/beneficiamento?nova=1" tom={rascunho || rascunhoBen ? "padrao" : "principal"} icone={<Beef />}
-          rotulo="Novo beneficiamento" descricao={rascunhoBen ? "Começa do zero (o rascunho é substituído)" : "Caixa, peças, cortes e rendimento de cada peça"} />
+          rotulo="Novo beneficiamento" descricao={rascunhoBen ? "Começa do zero (o rascunho é substituído)" : "Produto, peças, cortes e rendimento de cada peça"} />
         <AcaoGrande href="/porcionados/producao/nova?nova=1" icone={<Plus />}
           rotulo="Produção simples" descricao={rascunho ? "Começa do zero (o rascunho é substituído)" : "Só as quantidades, sem pesar peça a peça"} />
       </GrupoAcoes>
@@ -70,7 +71,7 @@ export default async function ProducaoAcougue({ searchParams }: { searchParams: 
             {minhas.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
                 <Link href={`/porcionados/producao/${p.id}`} className="min-w-0 hover:underline">
-                  <b>Nº {p.numero}</b> · {dataHora(p.produzido_em)} · {p.cortes} corte(s) · validade {dataCurta(p.validade)}
+                  <b>Nº {p.numero}</b> · {dataHora(p.produzido_em)} · {p.cortes} {Number(p.cortes) === 1 ? "corte" : "cortes"} · validade {dataCurta(p.validade)}
                   {p.conferente && p.status !== "aguardando" && p.status !== "reconferencia"
                     ? <span className="text-muted-foreground"> · conferida por {p.conferente}</span> : null}
                 </Link>

@@ -3,7 +3,7 @@ import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { exigirFuncao, temFuncao } from "@/lib/sessao"
 import { dataCurta, dataHora } from "@/lib/formato"
-import { SeloStatus, type Resumo } from "../comum"
+import { VoltarCarnes, SeloStatus, type Resumo } from "../comum"
 
 export const metadata: Metadata = { title: "Conferência da produção" }
 
@@ -25,7 +25,7 @@ export default async function Conferencia({ searchParams }: { searchParams: Prom
   const Linha = ({ p }: { p: Resumo }) => (
     <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm">
       <Link href={`/porcionados/conferencia/${p.id}`} className="min-w-0 hover:underline">
-        <b>Nº {p.numero}</b> · {dataHora(p.produzido_em)} · {p.produtor ?? "—"} · {p.cortes} corte(s) · validade {dataCurta(p.validade)}
+        <b>Nº {p.numero}</b> · {dataHora(p.produzido_em)} · {p.produtor ?? "—"} · {p.cortes} {Number(p.cortes) === 1 ? "corte" : "cortes"} · validade {dataCurta(p.validade)}
         {p.conferente ? <span className="text-muted-foreground"> · conferida por {p.conferente}</span> : null}
         {p.status === "reconferencia" && p.motivo_reconferencia ? <span className="text-muted-foreground"> · {p.motivo_reconferencia}</span> : null}
       </Link>
@@ -36,6 +36,7 @@ export default async function Conferencia({ searchParams }: { searchParams: Prom
   return (
     <div className="grid gap-5">
       <div>
+        <VoltarCarnes s={s} />
         <h1 className="text-xl font-semibold">Conferência da produção</h1>
         <p className="text-sm text-muted-foreground">
           {confere ? "Confira cada produção do açougue. Só as porções que você confirmar entram no estoque da cozinha."

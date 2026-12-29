@@ -104,7 +104,7 @@ export async function registrarProducao(_: Estado, dados: FormData): Promise<Est
   redirect("/porcionados/producao?registrada=1")
 }
 
-// Açougue: beneficiamento peça a peça (caixa → peças → cortes de cada peça)
+// Açougue: beneficiamento peça a peça (produto e quilos → peças → cortes de cada peça)
 export async function registrarBeneficiamento(_: Estado, dados: FormData): Promise<Estado> {
   const s = await exigirFuncao(["acougue"])
   if (!dados.getAll("fotos").some((f) => f instanceof File && f.size > 0)) return { erro: "Fotografe a balança com a carne retirada." }
@@ -140,8 +140,8 @@ export async function registrarBeneficiamento(_: Estado, dados: FormData): Promi
   const { data, error } = await supabase.rpc("registrar_beneficiamento_porcionados", {
     p_estab: s.casa.id,
     p_dados: {
-      codigo_caixa: opcional(dados.get("codigo_caixa")) ?? null, insumo_id: opcional(dados.get("insumo_id")) ?? null,
-      lote_origem: opcional(dados.get("lote_origem")) ?? null, peso_retirada_g: retirada,
+      insumo_id: opcional(dados.get("insumo_id")) ?? null,
+      peso_retirada_g: retirada,
       descongelamento: opcional(dados.get("descongelamento")) ?? null,
       descongelamento_horas: horas && !Number.isNaN(horas) ? horas : null,
       plastico_g: plastico ?? 0, liquido_g: liquido ?? 0, validade,
@@ -525,19 +525,4 @@ export async function registrarInventario(_: Estado, dados: FormData): Promise<E
   await apagarRascunho(s.casa.id, "inventario")
   revalidatePath("/porcionados", "layout")
   redirect("/porcionados/inventario?enviado=1")
-}
-
-// Açougue: acha a caixa recebida pelo código escrito nela (0041). null = sem recebimento registrado.
-export type CaixaRecebida = {
-  id: string; codigo: string; insumo_id: string; insumo: string; lote_fabricante: string | null; validade_fabricante: string | null
-  peso_liquido_g: number; recebido_em: string; nota: string; decisao: "aceita" | "ressalva" | "recusada"; beneficiamento: number | null
-}
-export async function buscarCaixa(codigo: string): Promise<CaixaRecebida | null> {
-  const s = await exigirFuncao(["acougue"])
-  const c = String(codigo ?? "").trim()
-  if (!c || c.length > 60) return null
-  const supabase = await createClient()
-  const { data, error } = await supabase.rpc("caixa_recebida", { p_estab: s.casa.id, p_codigo: c })
-  if (error || !data) return null
-  return data as CaixaRecebida
 }

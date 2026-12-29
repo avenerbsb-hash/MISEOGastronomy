@@ -7,8 +7,9 @@ import { dataCurta, dataHora, numero } from "@/lib/formato"
 import { cn } from "@/lib/utils"
 import { AcaoGrande, GrupoAcoes } from "@/components/acoes-grandes"
 import { lerRascunho } from "../../rascunho"
+import { VoltarCarnes } from "../comum"
 
-export const metadata: Metadata = { title: "Inventário de porções" }
+export const metadata: Metadata = { title: "Contagem das porções" }
 
 type Inventario = { id: string; numero: number; contado_em: string; contador: string | null; vendas_ate: string; cortes: number
   vendas_chegaram: boolean; divergencias: number | null }
@@ -30,7 +31,8 @@ export default async function InventarioPorcoes({ searchParams }: { searchParams
   return (
     <div className="mx-auto grid w-full max-w-xl gap-5">
       <div>
-        <h1 className="text-xl font-semibold">Inventário de porções</h1>
+        <VoltarCarnes s={s} />
+        <h1 className="text-xl font-semibold">Contagem das porções</h1>
         <p className="text-sm text-muted-foreground">
           {conta ? "Conte o que há na câmara, corte por corte. Você não vê o saldo do sistema: conte de verdade, inclusive os zeros."
             : "Contagens cegas feitas pela equipe de inventário, comparadas com o saldo esperado."}

@@ -7,6 +7,7 @@ import { FormAcao, BotaoEnviar } from "@/components/form-acao"
 import { Campo, Entrada, Selecao } from "@/components/campos"
 import { destinarAparas } from "../actions"
 import { peso } from "../formatos"
+import { VoltarCarnes } from "../comum"
 
 export const metadata: Metadata = { title: "Destino das aparas" }
 
@@ -32,6 +33,7 @@ export default async function Aparas() {
   return (
     <div className="mx-auto grid w-full max-w-xl gap-6">
       <div>
+        <VoltarCarnes s={s} />
         <h1 className="text-xl font-semibold">Destino das aparas</h1>
         <p className="text-sm text-muted-foreground">
           Diga para onde foi cada apara recebida do açougue. As do hambúrguer entram no estoque e baixam pelas vendas. O destino não muda depois de salvo.

@@ -4,6 +4,7 @@ import { hojeSP } from "@/lib/formato"
 import { lerRascunho } from "../../../rascunho"
 import { cortesDaCasa } from "../../comum"
 import { listarProteinas } from "@/lib/proteinas"
+import { createClient } from "@/lib/supabase/server"
 import { FluxoBeneficiamento } from "./fluxo-beneficiamento"
 
 export const metadata: Metadata = { title: "Beneficiamento" }
@@ -11,9 +12,11 @@ export const metadata: Metadata = { title: "Beneficiamento" }
 export default async function NovoBeneficiamento({ searchParams }: { searchParams: Promise<{ nova?: string }> }) {
   const s = await exigirFuncao(["acougue"])
   const { nova } = await searchParams
-  const [cortes, insumos, rascunho] = await Promise.all([
+  const supabase = await createClient()
+  const [cortes, insumos, saldos, rascunho] = await Promise.all([
     cortesDaCasa(s.casa.id),
     listarProteinas(),
+    supabase.rpc("saldo_proteinas", { p_estab: s.casa.id }),
     nova ? null : lerRascunho(s.casa.id, "beneficiamento"),
   ])
   if (!cortes.length) {
@@ -21,6 +24,6 @@ export default async function NovoBeneficiamento({ searchParams }: { searchParam
   }
   return (
     <FluxoBeneficiamento casa={s.casa.id} cortes={cortes} hoje={hojeSP()} rascunho={rascunho}
-      insumos={insumos} />
+      insumos={insumos} saldos={(saldos.data ?? []) as { insumo_id: string; saldo_g: number }[]} />
   )
 }

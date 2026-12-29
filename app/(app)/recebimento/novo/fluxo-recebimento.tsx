@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { Assistente, CampoQuantidade, LinhaRevisao, Opcoes, type Etapa, type Valores } from "@/components/assistente"
+import { Assistente, CampoPeso, CampoQuantidade, LinhaRevisao, OpcoesLado, type Etapa, type Valores } from "@/components/assistente"
 import { Campo, Entrada, AreaTexto, Selecao } from "@/components/campos"
 import { EntradaFotos } from "@/components/entrada-fotos"
 import { enviarParaArmazenamento } from "@/components/enviar-fotos"
@@ -10,7 +10,7 @@ import { dataCurta, numero } from "@/lib/formato"
 import { cn } from "@/lib/utils"
 import { confirmarFotos, registrarRecebimento, type FotoPedida } from "../actions"
 
-export const MAX_CAIXAS = 60
+export const MAX_PRODUTOS = 60
 const LIMITE = { congelado: -12, resfriado: 7 } as const
 
 // kg digitado ("1,85") → gramas; vazio → 0
@@ -39,7 +39,7 @@ function foraDoLimite(v: Valores, k: number): boolean {
   return t != null && !!c && t > LIMITE[c]
 }
 const grau = (t: number | null) => t == null ? "—" : `${t < 0 ? "−" : ""}${numero(Math.abs(t))} °C`
-const NOME_DECISAO: Record<string, string> = { aceita: "Aceita", ressalva: "Aceita com ressalva", recusada: "Recusada" }
+const NOME_DECISAO: Record<string, string> = { aceita: "Aceito", ressalva: "Aceito com ressalva", recusada: "Recusado" }
 
 // Separa as fotos do formulário (vão direto ao armazenamento) do resto dos dados
 function separarFotos(dados: FormData): { semFotos: FormData; arquivos: File[]; pedidos: FotoPedida[] } {
@@ -57,7 +57,7 @@ function separarFotos(dados: FormData): { semFotos: FormData; arquivos: File[]; 
   return { semFotos, arquivos, pedidos }
 }
 
-// Estoque: recebimento de proteínas em etapas (nota → caixas → etiqueta, pesagens, qualidade de cada uma → revisão)
+// Estoque: recebimento de proteínas em etapas (nota → uma tela por produto, em quilos → revisão)
 export function FluxoRecebimento({ casa, insumos, hoje, rascunho }: {
   casa: string
   insumos: { id: string; nome: string }[]
@@ -79,10 +79,10 @@ export function FluxoRecebimento({ casa, insumos, hoje, rascunho }: {
   }
 
   function etapas(v: Valores): Etapa[] {
-    const n = Math.min(inteiro(v.caixas), MAX_CAIXAS)
-    const caixas: Etapa[] = Array.from({ length: n }, (_, j) => j + 1).flatMap((k) => {
-      const secao = `Caixa ${k} de ${n}`
-      // a caixa anterior sugere produto, lote, validade e conservação (o campo remonta quando ela muda: key)
+    const n = Math.min(inteiro(v.caixas), MAX_PRODUTOS)
+    const produtos: Etapa[] = Array.from({ length: n }, (_, j) => j + 1).flatMap((k) => {
+      const secao = n > 1 ? `Produto ${k} de ${n}` : undefined
+      // o produto anterior só sugere a conservação (o campo remonta quando ela muda: key)
       const ant = (campo: string) => k > 1 ? v[`c${k - 1}_${campo}`] : undefined
       const bruto = g(v[`c${k}_peso`]), papelao = g(v[`c${k}_papelao`])
       const validade = v[`c${k}_validade`]
@@ -91,69 +91,40 @@ export function FluxoRecebimento({ casa, insumos, hoje, rascunho }: {
       const cons = v[`c${k}_conservacao`] || ant("conservacao")
       return [
         {
-          id: `c${k}_produto`, secao, titulo: "Produto e etiqueta",
-          dica: "Fotografe a etiqueta e digite o lote e a validade como estão nela.",
+          id: `c${k}`, secao, titulo: "Qual produto e quantos quilos?",
+          dica: "Some todas as caixas do mesmo produto.",
+          valida: (x) => {
+            const dec = x[`c${k}_decisao`]
+            if (g(x[`c${k}_peso`]) <= 0) return "Informe quantos quilos chegaram."
+            if (g(x[`c${k}_papelao`]) >= g(x[`c${k}_peso`])) return "O papelão não pode pesar mais que o total."
+            if (!!x[`c${k}_validade`] && x[`c${k}_validade`] < hoje && dec !== "recusada") return "Produto vencido: recuse."
+            if (foraDoLimite(x, k) && dec === "aceita") return "Temperatura fora do limite: aceite com ressalva ou recuse."
+            return null
+          },
           conteudo: (
-            <div className="grid gap-3">
+            <div className="grid gap-4">
               <Campo rotulo="Produto">
-                <Selecao key={`ins${ant("insumo") ?? ""}`} name={`c${k}_insumo`} required defaultValue={(v[`c${k}_insumo`] || ant("insumo")) ?? ""} className="h-14 text-base">
+                <Selecao name={`c${k}_insumo`} required defaultValue={v[`c${k}_insumo`] ?? ""} className="h-14 text-base">
                   <option value="" disabled>Escolha o produto</option>
                   {insumos.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}
                 </Selecao>
               </Campo>
               {!insumos.length ? <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">Nenhuma proteína cadastrada. Peça à gerência para colocar as carnes numa categoria de proteína (Bovino, Suíno, Aves, Pescados…).</p> : null}
-              <div className="grid grid-cols-2 gap-2">
-                <Campo rotulo="Lote">
-                  <Entrada key={`lote${ant("lote") ?? ""}`} name={`c${k}_lote`} required maxLength={60} autoComplete="off" defaultValue={(v[`c${k}_lote`] || ant("lote"))} className="h-14 text-base" />
-                </Campo>
-                <Campo rotulo="Validade">
-                  <Entrada key={`val${ant("validade") ?? ""}`} type="date" name={`c${k}_validade`} required defaultValue={(v[`c${k}_validade`] || ant("validade"))} className="h-14 text-base" />
-                </Campo>
+              <div className="divide-y rounded-xl border">
+                <CampoPeso name={`c${k}_peso`} rotulo="Peso total" descricao="Todas as caixas juntas" padrao={v[`c${k}_peso`]} />
+                <CampoPeso name={`c${k}_papelao`} rotulo="Papelão" descricao="Só se pesou com a caixa" obrigatorio={false} padrao={v[`c${k}_papelao`]} />
+                <p className="flex items-center justify-between px-3 py-2.5 text-sm">Entra no estoque <b className="text-lg tabular-nums">{peso(Math.max(bruto - papelao, 0))}</b></p>
               </div>
-              {vencida ? <p className="rounded-xl bg-alta-fundo px-3 py-2 text-sm font-medium text-alta">Produto vencido: esta caixa deve ser recusada.</p> : null}
-              <EntradaFotos name={`fotos_c${k}_etiqueta`} rotulo="Foto da etiqueta" obrigatoria={`Caixa ${k}: fotografe a etiqueta.`} />
-            </div>
-          ),
-        },
-        {
-          id: `c${k}_peso`, secao, titulo: "Pesagem da mercadoria",
-          dica: "Pese a caixa fechada, com o papelão, e fotografe o visor da balança.",
-          valida: (x) => g(x[`c${k}_peso`]) > 0 ? null : "Informe o peso da caixa.",
-          conteudo: (
-            <div className="grid gap-3">
-              <CampoQuantidade name={`c${k}_peso`} rotulo="Peso na balança" unidade="kg" inteiro={false} padrao={v[`c${k}_peso`]} />
-              <EntradaFotos name={`fotos_c${k}_balanca`} rotulo="Foto da balança" obrigatoria={`Caixa ${k}: fotografe a balança.`} />
-            </div>
-          ),
-        },
-        {
-          id: `c${k}_papelao`, secao, titulo: "Pesagem do papelão",
-          dica: "Pese a caixa vazia (papelão e plástico de fora).",
-          valida: (x) => g(x[`c${k}_papelao`]) < g(x[`c${k}_peso`]) ? null : "O papelão não pode pesar mais que a caixa cheia.",
-          conteudo: (
-            <div className="grid gap-3">
-              <CampoQuantidade name={`c${k}_papelao`} rotulo="Papelão" unidade="kg" inteiro={false} padrao={v[`c${k}_papelao`]}
-                atalho={ant("papelao") ? { rotulo: `Igual à anterior: ${ant("papelao")} kg`, valor: ant("papelao")! } : { rotulo: "Sem papelão", valor: "0" }} />
-              <p className="rounded-xl bg-muted/60 px-3 py-2.5 text-sm">Mercadoria sem papelão: <b className="text-lg tabular-nums">{peso(Math.max(bruto - papelao, 0))}</b></p>
-            </div>
-          ),
-        },
-        {
-          id: `c${k}_qualidade`, secao, titulo: "Qualidade e temperatura",
-          dica: `Congelado: até ${LIMITE.congelado} °C. Resfriado: até ${LIMITE.resfriado} °C.`,
-          valida: (x) => {
-            const dec = x[`c${k}_decisao`]
-            const venc = !!x[`c${k}_validade`] && x[`c${k}_validade`] < hoje
-            if (venc && dec !== "recusada") return "Produto vencido: recuse a caixa."
-            if (foraDoLimite(x, k) && dec === "aceita") return "Temperatura fora do limite: aceite com ressalva ou recuse."
-            return null
-          },
-          conteudo: (
-            <div className="grid gap-3">
-              <Opcoes key={`cons${ant("conservacao") ?? ""}`} name={`c${k}_conservacao`} padrao={cons}
+              <EntradaFotos name={`fotos_c${k}_balanca`} rotulo="Foto da balança" obrigatoria="Fotografe a balança." />
+              <Campo rotulo="Validade (a mais próxima)">
+                <Entrada type="date" name={`c${k}_validade`} required defaultValue={v[`c${k}_validade`]} className="h-14 text-base" />
+              </Campo>
+              {vencida ? <p className="rounded-xl bg-alta-fundo px-3 py-2 text-sm font-medium text-alta">Produto vencido: deve ser recusado.</p> : null}
+              <EntradaFotos name={`fotos_c${k}_etiqueta`} rotulo="Foto da etiqueta" obrigatoria="Fotografe a etiqueta." />
+              <OpcoesLado key={`cons${ant("conservacao") ?? ""}`} name={`c${k}_conservacao`} rotulo="Como chegou?" padrao={cons}
                 opcoes={[{ valor: "congelado", rotulo: "Congelado" }, { valor: "resfriado", rotulo: "Resfriado" }]} />
-              <div className="grid gap-2 rounded-xl border p-3">
-                <p className="font-semibold">Temperatura medida</p>
+              <div className="grid gap-1.5">
+                <p className="text-sm font-medium">Temperatura medida <span className="font-normal text-muted-foreground">(até {cons === "congelado" ? `−${Math.abs(LIMITE.congelado)}` : cons === "resfriado" ? LIMITE.resfriado : `−${Math.abs(LIMITE.congelado)} congelado, ${LIMITE.resfriado} resfriado`} °C)</span></p>
                 <label className="relative">
                   <span className="sr-only">Temperatura em graus</span>
                   {cons === "congelado" || v[`c${k}_negativa`] ? (
@@ -166,19 +137,18 @@ export function FluxoRecebimento({ casa, insumos, hoje, rascunho }: {
                   <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">°C</span>
                 </label>
                 {cons === "resfriado" ? (
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
                     <input type="checkbox" name={`c${k}_negativa`} value="1" defaultChecked={!!v[`c${k}_negativa`]} className="size-5" />
                     Abaixo de zero
                   </label>
                 ) : null}
                 {fora ? <p className="text-sm font-medium text-amber-700 dark:text-amber-400">Fora do limite ({grau(temperatura(v, k))}).</p> : null}
               </div>
-              <p className="font-semibold">A caixa foi aceita?</p>
-              <Opcoes name={`c${k}_decisao`} padrao={v[`c${k}_decisao`]}
+              <OpcoesLado name={`c${k}_decisao`} rotulo="O produto foi aceito?" padrao={v[`c${k}_decisao`]}
                 opcoes={[
-                  { valor: "aceita", rotulo: "Aceita", descricao: "Tudo conforme", tom: "ok" },
-                  { valor: "ressalva", rotulo: "Aceita com ressalva", descricao: "Recebida, mas com algum problema", tom: "alerta" },
-                  { valor: "recusada", rotulo: "Recusada", descricao: "Devolvida ao fornecedor", tom: "alerta" },
+                  { valor: "aceita", rotulo: "Aceito", tom: "ok" },
+                  { valor: "ressalva", rotulo: "Com ressalva", tom: "alerta" },
+                  { valor: "recusada", rotulo: "Recusado", tom: "alerta" },
                 ]} />
               {v[`c${k}_decisao`] && v[`c${k}_decisao`] !== "aceita" ? (
                 <Campo rotulo="O que houve? (obrigatório)">
@@ -201,7 +171,7 @@ export function FluxoRecebimento({ casa, insumos, hoje, rascunho }: {
     return [
       {
         id: "nota", titulo: "Nota fiscal",
-        dica: "Fotografe a nota inteira e digite o número e o fornecedor. As fotos não ficam no rascunho: ao continuar depois, fotografe de novo.",
+        dica: "As fotos não ficam no rascunho: ao continuar depois, fotografe de novo.",
         conteudo: (
           <div className="grid gap-3">
             <EntradaFotos name="fotos_nf" rotulo="Foto da nota fiscal" obrigatoria="Fotografe a nota fiscal." />
@@ -211,31 +181,27 @@ export function FluxoRecebimento({ casa, insumos, hoje, rascunho }: {
             <Campo rotulo="Fornecedor">
               <Entrada name="fornecedor" required maxLength={120} defaultValue={v.fornecedor} className="h-14 text-base" />
             </Campo>
+            <CampoQuantidade name="caixas" rotulo="Quantos produtos diferentes?" unidade="produtos" padrao={v.caixas || "1"} />
+            <p className="-mt-1 text-sm text-muted-foreground">6 caixas de filé mignon contam como 1 produto.</p>
           </div>
         ),
-      },
-      {
-        id: "caixas", titulo: "Quantas caixas chegaram?",
-        dica: "Depois você confere uma por uma.",
         valida: (x) => {
           const q = inteiro(x.caixas)
-          return q >= 1 && q <= MAX_CAIXAS ? null : `Informe de 1 a ${MAX_CAIXAS} caixas.`
+          return q >= 1 && q <= MAX_PRODUTOS ? null : `Informe de 1 a ${MAX_PRODUTOS} produtos.`
         },
-        conteudo: <CampoQuantidade name="caixas" rotulo="Caixas" unidade="caixas" padrao={v.caixas} />,
       },
-      ...caixas,
+      ...produtos,
       {
         id: "revisao", titulo: "Confira o recebimento",
-        dica: "Depois de salvar, aparece o código de cada caixa para escrever nela.",
         conteudo: (
           <div className="grid gap-3">
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-xl border p-3">
-                <p className="text-xs text-muted-foreground">Mercadoria aceita</p>
+                <p className="text-xs text-muted-foreground">Entra no estoque</p>
                 <p className="text-2xl font-semibold tabular-nums">{peso(aceito)}</p>
               </div>
               <div className="rounded-xl border p-3">
-                <p className="text-xs text-muted-foreground">Caixas</p>
+                <p className="text-xs text-muted-foreground">Produtos</p>
                 <p className="text-2xl font-semibold tabular-nums">{n}</p>
               </div>
             </div>
@@ -243,7 +209,7 @@ export function FluxoRecebimento({ casa, insumos, hoje, rascunho }: {
               {linhas.map((l) => (
                 <li key={l.k} className={cn("grid gap-0.5 px-3 py-2", l.decisao === "recusada" && "bg-alta-fundo")}>
                   <div className="flex items-center justify-between gap-2">
-                    <b>Caixa {l.k} · {l.insumo}</b>
+                    <b>{l.insumo}</b>
                     <span className="tabular-nums">{peso(l.liquido)}</span>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-muted-foreground">

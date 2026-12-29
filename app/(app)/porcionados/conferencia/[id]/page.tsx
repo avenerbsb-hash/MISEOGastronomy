@@ -71,8 +71,9 @@ export default async function ConferirProducao({ params }: { params: Promise<{ i
           <FluxoConferencia casa={s.casa.id} producao={id} numero={p.numero} aparasInformadas={Number(d.aparas_g)} rascunho={rascunho}
             itens={lista.map((i) => ({ id: i.id, nome: nome(i), controle: controle(i), produzida: Number(i.quantidade_produzida), peso_total_g: i.peso_total_g }))} />
 
-          <p className="text-center text-xs text-muted-foreground">Algo errado com a produção inteira?</p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <details className="rounded-2xl border px-4">
+          <summary className="flex min-h-12 cursor-pointer items-center text-sm font-medium">Devolver ou recusar a produção inteira</summary>
+          <div className="grid gap-3 pb-4 sm:grid-cols-2">
             <details className="rounded-xl border p-4">
               <summary className="cursor-pointer text-sm font-medium">Pedir reconferência ao açougue</summary>
               <FormAcao acao={pedirReconferencia.bind(null, id)} className="mt-3 gap-2">
@@ -88,6 +89,7 @@ export default async function ConferirProducao({ params }: { params: Promise<{ i
               </FormAcao>
             </details>
           </div>
+          </details>
         </>
       ) : (
         <section className="grid gap-2">

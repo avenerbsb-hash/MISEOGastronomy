@@ -43,6 +43,18 @@ export function hojeSP(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: FUSO }).format(new Date())
 }
 
+// timestamptz → "13/10/2026" em São Paulo
+export function diaSP(iso: string | null | undefined): string {
+  return dataHora(iso).slice(0, 10)
+}
+
+// "2026-12-29" menos n dias → "2026-12-22" (n negativo soma)
+export function diasAntes(iso: string, dias: number): string {
+  const d = new Date(`${iso}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - dias)
+  return d.toISOString().slice(0, 10)
+}
+
 // Unidade-base do banco (g / ml / un) e a unidade de exibição de custo (kg / L / un)
 export function unidadeExibicao(d: Dimensao | string): string {
   return d === "massa" || d === "g" ? "kg" : d === "volume" || d === "ml" ? "L" : "un"

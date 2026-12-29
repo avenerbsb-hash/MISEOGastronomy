@@ -11,9 +11,9 @@ import { AnexarFotosRecebimento } from "./anexar-fotos"
 export const metadata: Metadata = { title: "Recebimento de proteínas" }
 
 type Caixa = {
-  numero: number; codigo: string; insumo: string; lote_fabricante: string | null; validade_fabricante: string | null
+  numero: number; insumo: string; lote_fabricante: string | null; validade_fabricante: string | null
   peso_bruto_g: number; papelao_g: number; peso_liquido_g: number; conservacao: "congelado" | "resfriado"; temperatura_c: number
-  temperatura_fora: boolean; decisao: "aceita" | "ressalva" | "recusada"; observacao: string | null; beneficiamento: number | null
+  temperatura_fora: boolean; decisao: "aceita" | "ressalva" | "recusada"; observacao: string | null
 }
 type Recebimento = {
   id: string; numero: number; nota: string; fornecedor: string | null; observacao: string | null; recebido_em: string
@@ -21,10 +21,10 @@ type Recebimento = {
 }
 const kg = (g: number) => `${numero(Number(g) / 1000)} kg`
 const grau = (t: number) => `${Number(t) < 0 ? "−" : ""}${numero(Math.abs(Number(t)))} °C`
-const DECISAO = { aceita: "Aceita", ressalva: "Com ressalva", recusada: "Recusada" }
+const DECISAO = { aceita: "Aceito", ressalva: "Com ressalva", recusada: "Recusado" }
 const TIPO_FOTO: Record<string, string> = { nf: "Nota", etiqueta: "Etiqueta", balanca: "Balança" }
 
-// Relatório do recebimento (imprimir ou salvar em PDF) com o código de cada caixa
+// Relatório do recebimento (imprimir ou salvar em PDF)
 export default async function RecebimentoDetalhe({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ novo?: string; fotos?: string }>
 }) {
@@ -42,7 +42,7 @@ export default async function RecebimentoDetalhe({ params, searchParams }: {
   const fotos = (fotosLidas.data ?? []) as { id: string; caminho: string; tipo: string; caixa_numero: number | null }[]
   const urls = fotos.length ? (await supabase.storage.from("porcionados").createSignedUrls(fotos.map((f) => f.caminho), 3600)).data ?? [] : []
   const aceitas = r.caixas.filter((c) => c.decisao !== "recusada")
-  // fotos exigidas: a nota e, de cada caixa, a etiqueta e a balança
+  // fotos exigidas: a nota e, de cada produto, a etiqueta e a balança
   const temFoto = (tipo: string, caixa: number | null) => fotos.some((f) => f.tipo === tipo && f.caixa_numero === caixa)
   const faltaNf = !temFoto("nf", null)
   const faltam = new Map(r.caixas.map((c) => [c.numero,
@@ -65,25 +65,25 @@ export default async function RecebimentoDetalhe({ params, searchParams }: {
 
       {aviso.novo ? (
         <p role="status" className="rounded-md bg-queda-fundo px-3 py-2 text-sm text-queda print:hidden">
-          Recebimento salvo. Escreva o código de cada caixa nela: o açougue digita esse código no beneficiamento.
+          Recebimento salvo. Os quilos aceitos já entraram no saldo.
         </p>
       ) : null}
       {Number(aviso.fotos) > 0 ? (
         <p role="alert" className="rounded-md bg-alta-fundo px-3 py-2 text-sm text-alta print:hidden">
-          {aviso.fotos} foto(s) não foram enviadas. Anexe de novo no fim da página.
+          {Number(aviso.fotos) === 1 ? "1 foto não foi enviada." : `${aviso.fotos} fotos não foram enviadas.`} Anexe de novo no fim da página.
         </p>
       ) : null}
 
       {pendentes ? (
         <p role="alert" className="rounded-md bg-alta-fundo px-3 py-2 text-sm font-medium text-alta print:hidden">
-          Faltam fotos {[faltaNf && "da nota fiscal", [...faltam.values()].some(Boolean) && "de caixas"].filter(Boolean).join(" e ")}. Anexe no fim da página.
+          Faltam fotos {[faltaNf && "da nota fiscal", [...faltam.values()].some(Boolean) && "de produtos"].filter(Boolean).join(" e ")}. Anexe no fim da página.
         </p>
       ) : null}
 
       <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Caixas</p><p className="text-2xl font-semibold tabular-nums">{r.caixas.length}</p></div>
-        <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Aceito (líquido)</p><p className="text-2xl font-semibold tabular-nums">{kg(total)}</p></div>
-        <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Recusadas</p>
+        <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Itens</p><p className="text-2xl font-semibold tabular-nums">{r.caixas.length}</p></div>
+        <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Entrou</p><p className="text-2xl font-semibold tabular-nums">{kg(total)}</p></div>
+        <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Recusados</p>
           <p className={cn("text-2xl font-semibold tabular-nums", r.caixas.length - aceitas.length ? "text-alta" : "")}>{r.caixas.length - aceitas.length}</p></div>
       </div>
 
@@ -91,18 +91,16 @@ export default async function RecebimentoDetalhe({ params, searchParams }: {
         {r.caixas.map((c) => (
           <li key={c.numero} className={cn("grid gap-1 rounded-xl border p-3 text-sm break-inside-avoid", c.decisao === "recusada" && "border-alta/50 bg-alta-fundo/40")}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="rounded-lg border-2 border-foreground px-2.5 py-1 font-mono text-xl font-bold tracking-wide">{c.codigo}</span>
+              <span className="text-lg font-semibold">{c.insumo} · <span className="tabular-nums">{kg(c.peso_liquido_g)}</span></span>
               <span className={cn("font-semibold", c.decisao === "aceita" && "text-queda", c.decisao === "ressalva" && "text-amber-700 dark:text-amber-400", c.decisao === "recusada" && "text-alta")}>
                 {DECISAO[c.decisao]}
               </span>
             </div>
-            <p><b>{c.insumo}</b>{c.lote_fabricante ? ` · lote ${c.lote_fabricante}` : ""}{c.validade_fabricante ? ` · validade ${dataCurta(c.validade_fabricante)}` : ""}</p>
+            <p>{[c.validade_fabricante ? `Validade ${dataCurta(c.validade_fabricante)}` : "", c.lote_fabricante ? `lote ${c.lote_fabricante}` : ""].filter(Boolean).join(" · ")}</p>
             <p className="text-muted-foreground">
-              Balança {kg(c.peso_bruto_g)} − papelão {kg(c.papelao_g)} = <b className="text-foreground">{kg(c.peso_liquido_g)}</b>
-              {" "}· {c.conservacao} a <span className={c.temperatura_fora ? "font-semibold text-amber-700 dark:text-amber-400" : ""}>{grau(c.temperatura_c)}</span>
+              {Number(c.papelao_g) ? `Balança ${kg(c.peso_bruto_g)} − papelão ${kg(c.papelao_g)} · ` : ""}{c.conservacao} a <span className={c.temperatura_fora ? "font-semibold text-amber-700 dark:text-amber-400" : ""}>{grau(c.temperatura_c)}</span>
             </p>
             {c.observacao ? <p>{c.observacao}</p> : null}
-            {c.beneficiamento ? <p className="text-muted-foreground">Beneficiada na produção nº {c.beneficiamento}.</p> : null}
             {faltam.get(c.numero) ? <p className="font-medium text-alta print:hidden">Falta foto: {faltam.get(c.numero)}.</p> : null}
           </li>
         ))}
@@ -119,12 +117,12 @@ export default async function RecebimentoDetalhe({ params, searchParams }: {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={urls[i].signedUrl!} alt={`Foto: ${TIPO_FOTO[f.tipo] ?? f.tipo}`} className="size-24 rounded-lg border object-cover" />
                 </a>
-                {TIPO_FOTO[f.tipo] ?? f.tipo}{f.caixa_numero ? ` · caixa ${f.caixa_numero}` : ""}
+                {TIPO_FOTO[f.tipo] ?? f.tipo}{f.caixa_numero ? ` · ${r.caixas.find((c) => c.numero === f.caixa_numero)?.insumo ?? ""}` : ""}
               </li>
             ) : null)}
           </ul>
         )}
-        <AnexarFotosRecebimento recebimento={r.id} caixas={r.caixas.length}
+        <AnexarFotosRecebimento recebimento={r.id} produtos={r.caixas.map((c) => ({ numero: c.numero, nome: c.insumo }))}
           padrao={faltaNf ? { tipo: "nf" } : (() => { const c = r.caixas.find((x) => faltam.get(x.numero)); return c ? { tipo: temFoto("etiqueta", c.numero) ? "balanca" : "etiqueta", caixa: c.numero } : { tipo: "nf" } })()} />
       </section>
     </div>

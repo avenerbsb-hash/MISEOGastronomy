@@ -8,7 +8,7 @@ import { FormAcao, BotaoEnviar } from "@/components/form-acao"
 import { Entrada } from "@/components/campos"
 import { AcaoGrande, GrupoAcoes } from "@/components/acoes-grandes"
 import { cancelarLotePreparo } from "../actions"
-import { nomeCorte, peso, qtd, type Controle } from "../comum"
+import { VoltarCarnes, nomeCorte, peso, qtd, type Controle } from "../comum"
 
 export const metadata: Metadata = { title: "Massas e recheios" }
 
@@ -31,6 +31,7 @@ export default async function Preparos({ searchParams }: { searchParams: Promise
   return (
     <div className="mx-auto grid w-full max-w-xl gap-5">
       <div>
+        <VoltarCarnes s={s} />
         <h1 className="text-xl font-semibold">Massas e recheios</h1>
         <p className="text-sm text-muted-foreground">
           Coxinha, croqueta, pastel, feijoada: a carne sai do estoque quando o lote é feito, e não quando o item é vendido.

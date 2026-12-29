@@ -12,6 +12,9 @@ import { salvarRascunho } from "@/app/(app)/rascunho"
 // Valores do formulário: nome do campo → texto (fotos ficam de fora)
 export type Valores = Record<string, string>
 
+// Marca o desenho das etapas: rascunho de um desenho antigo reabre na primeira tela, com os dados guardados
+const DESENHO = "2"
+
 export type Etapa = {
   id: string
   titulo: string
@@ -44,7 +47,7 @@ export function Assistente({
   const [estado, enviar] = useActionState(acao, null)
   const [valores, setValores] = useState<Valores>(rascunho?.dados ?? {})
   const lista = etapas(valores)
-  const [atual, setAtual] = useState(() => Math.min(rascunho?.etapa ?? 0, Math.max(lista.length - 1, 0)))
+  const [atual, setAtual] = useState(() => rascunho?.dados?._desenho === DESENHO ? Math.min(rascunho.etapa ?? 0, Math.max(lista.length - 1, 0)) : 0)
   const [direcao, setDirecao] = useState<1 | -1>(1)
   const [aviso, setAviso] = useState<string | null>(null)
   const [salvo, setSalvo] = useState<string | null>(rascunho?.dados ? "Continuando de onde parou." : null)
@@ -58,6 +61,25 @@ export function Assistente({
     if (form.current) setValores(lerValores(form.current))
     setAviso(null)
   }, [])
+
+  // rascunho também durante o preenchimento (cada tela junta vários campos): 2,5 s depois da última mudança
+  const espera = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pararEspera = useCallback(() => { if (espera.current) clearTimeout(espera.current); espera.current = null }, [])
+  useEffect(() => pararEspera, [pararEspera])
+  function guardar(etapa: number) {
+    pararEspera()
+    if (!rascunho || !form.current) return
+    const dados = lerValores(form.current)
+    iniciar(async () => {
+      const r = await salvarRascunho(rascunho.casa, rascunho.tipo, rascunho.chave ?? "", dados, etapa)
+      setSalvo(r ? null : "Rascunho salvo.")
+    })
+  }
+  function mudou() {
+    atualizar()
+    pararEspera()
+    espera.current = setTimeout(() => guardar(i), 2500)
+  }
 
   // confere os campos de uma etapa; devolve false e mostra o problema se algo falta
   function conferir(indice: number): boolean {
@@ -86,15 +108,8 @@ export function Assistente({
 
   function avancar() {
     if (!conferir(i)) return
-    const f = form.current
     atualizar()  // inclui os campos que já vieram preenchidos e ninguém tocou
-    if (rascunho && f) {
-      const dados = lerValores(f)
-      iniciar(async () => {
-        const r = await salvarRascunho(rascunho.casa, rascunho.tipo, rascunho.chave ?? "", dados, i + 1)
-        setSalvo(r ? null : "Rascunho salvo.")
-      })
-    }
+    guardar(i + 1)
     ir(i + 1)
   }
 
@@ -103,6 +118,7 @@ export function Assistente({
     for (let k = 0; k < lista.length; k++) {
       if (!conferir(k)) { e.preventDefault(); return }
     }
+    pararEspera()  // enviado: não recria o rascunho que o servidor vai apagar
   }
 
   useEffect(() => { if (estado?.erro) setAviso(null) }, [estado])
@@ -149,7 +165,7 @@ export function Assistente({
       </div>
 
       <form
-        ref={form} action={enviar} noValidate onSubmit={finalizar} onInput={atualizar} onChange={atualizar}
+        ref={form} action={enviar} noValidate onSubmit={finalizar} onInput={mudou} onChange={mudou}
         onKeyDown={(e) => {
           // Enter avança (não envia o formulário antes da hora)
           if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement)) {
@@ -159,6 +175,7 @@ export function Assistente({
         }}
         className="grid gap-4"
       >
+        <input type="hidden" name="_desenho" value={DESENHO} />
         {lista.map((e, k) => (
           <section
             key={e.id} data-etapa={e.id} hidden={k !== i} aria-labelledby={`etapa-${e.id}`}
@@ -176,7 +193,7 @@ export function Assistente({
         {aviso ? <p role="alert" className="rounded-lg bg-alta-fundo px-3 py-2 text-sm font-medium text-alta">{aviso}</p> : null}
         {estado?.erro ? <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{estado.erro}</p> : null}
 
-        <div className="sticky bottom-0 -mx-4 grid grid-cols-[auto_minmax(0,1fr)] gap-2 border-t bg-background/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur">
+        <div className="sticky bottom-0 -mx-3 grid grid-cols-[auto_minmax(0,1fr)] gap-2 border-t bg-background/95 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur">
           <Button type="button" variant="outline" className="h-14 px-4 text-base" disabled={i === 0} onClick={() => ir(i - 1)}>
             <ArrowLeft className="size-5" /> Voltar
           </Button>
@@ -258,6 +275,66 @@ export function CampoQuantidade({
         ) : null}
       </div>
     </div>
+  )
+}
+
+// Peso em uma linha: rótulo à esquerda, campo em kg à direita
+export function CampoPeso({ name, rotulo, descricao, obrigatorio = true, padrao, atalho }: {
+  name: string
+  rotulo: string
+  descricao?: React.ReactNode
+  obrigatorio?: boolean
+  padrao?: string
+  atalho?: { rotulo: string; valor: string }
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+  function usarAtalho() {
+    const c = ref.current
+    if (!c || !atalho) return
+    c.value = atalho.valor
+    c.dispatchEvent(new Event("input", { bubbles: true }))
+  }
+  return (
+    <div className="flex min-h-18 items-center justify-between gap-3 px-3 py-2">
+      <div className="grid min-w-0 justify-items-start gap-1">
+        <span className="font-semibold leading-tight">{rotulo}</span>
+        {descricao ? <span className="text-xs leading-snug text-muted-foreground">{descricao}</span> : null}
+        {atalho ? (
+          <button type="button" onClick={usarAtalho} className="min-h-8 rounded-full border border-queda/40 bg-queda-fundo px-3 text-xs font-semibold text-queda active:scale-95">{atalho.rotulo}</button>
+        ) : null}
+      </div>
+      <label className="relative w-36 shrink-0">
+        <span className="sr-only">{rotulo} em kg</span>
+        <input ref={ref} name={name} required={obrigatorio} defaultValue={padrao} inputMode="decimal" pattern="[0-9]+([,.][0-9]{1,3})?" autoComplete="off" placeholder="0"
+          className="h-14 w-full rounded-xl border border-input bg-background pl-3 pr-10 text-center text-xl font-semibold tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">kg</span>
+      </label>
+    </div>
+  )
+}
+
+// Opções lado a lado (rádio), para telas com vários campos
+export function OpcoesLado({ name, rotulo, opcoes, padrao }: {
+  name: string
+  rotulo: string
+  opcoes: { valor: string; rotulo: string; tom?: "ok" | "alerta" }[]
+  padrao?: string
+}) {
+  return (
+    <fieldset className="grid gap-1.5">
+      <legend className="mb-1.5 text-sm font-medium">{rotulo}</legend>
+      <div className={cn("grid gap-2", opcoes.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+        {opcoes.map((o) => (
+          <label key={o.valor}
+            className={cn("relative flex min-h-13 cursor-pointer items-center justify-center rounded-xl border px-2 text-center text-sm font-semibold leading-tight has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+              o.tom === "alerta" && "has-[:checked]:border-alta has-[:checked]:bg-alta-fundo has-[:checked]:text-alta",
+              o.tom === "ok" && "has-[:checked]:border-queda has-[:checked]:bg-queda-fundo has-[:checked]:text-queda")}>
+            <input type="radio" name={name} value={o.valor} defaultChecked={padrao === o.valor} required className="absolute inset-x-0 bottom-1 mx-auto size-1 opacity-0" />
+            {o.rotulo}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 

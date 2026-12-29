@@ -9,8 +9,8 @@ import { enviarParaArmazenamento } from "@/components/enviar-fotos"
 import { confirmarFotos, pedirEnvioFotos, type FotoPedida } from "../actions"
 
 // Anexa mais fotos ao recebimento (as que faltaram ou novas), direto do aparelho ao armazenamento
-export function AnexarFotosRecebimento({ recebimento, caixas, padrao }: {
-  recebimento: string; caixas: number; padrao: { tipo: FotoPedida["tipo"]; caixa?: number }
+export function AnexarFotosRecebimento({ recebimento, produtos, padrao }: {
+  recebimento: string; produtos: { numero: number; nome: string }[]; padrao: { tipo: FotoPedida["tipo"]; caixa?: number }
 }) {
   const [tipo, setTipo] = useState<FotoPedida["tipo"]>(padrao.tipo)
   const router = useRouter()
@@ -30,7 +30,7 @@ export function AnexarFotosRecebimento({ recebimento, caixas, padrao }: {
       if ("erro" in r) { setMsg({ erro: r.erro }); return }
       const { ok, falhas } = await enviarParaArmazenamento(r.envios, arquivos)
       const erro = ok.length ? await confirmarFotos(recebimento, ok.map((e) => ({ caminho: e.caminho, tipo: e.tipo, caixa: e.caixa }))) : null
-      if (erro || falhas) setMsg({ erro: erro ?? `${falhas} foto(s) não foram enviadas. Tente de novo.` })
+      if (erro || falhas) setMsg({ erro: erro ?? `${falhas === 1 ? "1 foto não foi enviada" : `${falhas} fotos não foram enviadas`}. Tente de novo.` })
       else { setMsg({ ok: "Fotos anexadas." }); f.reset() }
       router.refresh()
     })
@@ -47,9 +47,9 @@ export function AnexarFotosRecebimento({ recebimento, caixas, padrao }: {
           </Selecao>
         </Campo>
         {tipo !== "nf" ? (
-          <Campo rotulo="Caixa">
+          <Campo rotulo="Produto">
             <Selecao name="caixa" defaultValue={String(padrao.caixa ?? 1)} className="h-11">
-              {Array.from({ length: caixas }, (_, j) => <option key={j} value={j + 1}>Caixa {j + 1}</option>)}
+              {produtos.map((p) => <option key={p.numero} value={p.numero}>{p.nome}</option>)}
             </Selecao>
           </Campo>
         ) : null}

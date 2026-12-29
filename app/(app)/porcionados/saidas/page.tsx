@@ -8,9 +8,9 @@ import { Plus } from "lucide-react"
 import { Entrada } from "@/components/campos"
 import { AcaoGrande, GrupoAcoes } from "@/components/acoes-grandes"
 import { cancelarSaida } from "../actions"
-import { nomeCorte, qtd, type Controle } from "../comum"
+import { VoltarCarnes, nomeCorte, qtd, type Controle } from "../comum"
 
-export const metadata: Metadata = { title: "Saídas de porções" }
+export const metadata: Metadata = { title: "Perdas e saídas" }
 
 const MOTIVOS: Record<string, string> = {
   vencimento: "Descarte por validade", perda: "Perda (queda, contaminação, erro de preparo)",
@@ -35,7 +35,8 @@ export default async function Saidas({ searchParams }: { searchParams: Promise<{
   return (
     <div className="mx-auto grid w-full max-w-xl gap-5">
       <div>
-        <h1 className="text-xl font-semibold">Saídas de porções</h1>
+        <VoltarCarnes s={s} />
+        <h1 className="text-xl font-semibold">Perdas e saídas</h1>
         <p className="text-sm text-muted-foreground">
           Tudo o que sai do estoque sem passar pelo Gibar: descarte por validade, perdas, refeição da equipe, cortesias. O que é vendido baixa sozinho.
         </p>

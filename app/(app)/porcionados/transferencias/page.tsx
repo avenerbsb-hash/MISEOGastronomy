@@ -8,7 +8,7 @@ import { FormAcao, BotaoEnviar } from "@/components/form-acao"
 import { Entrada } from "@/components/campos"
 import { AcaoGrande, GrupoAcoes } from "@/components/acoes-grandes"
 import { devolverTransferencia } from "../actions"
-import { nomeCorte, qtd, type StatusTransferencia, type Transferencia } from "../comum"
+import { VoltarCarnes, nomeCorte, qtd, type StatusTransferencia, type Transferencia } from "../comum"
 
 export const metadata: Metadata = { title: "Transferências" }
 
@@ -35,6 +35,7 @@ export default async function Transferencias({ searchParams }: { searchParams: P
   return (
     <div className="mx-auto grid w-full max-w-xl gap-5">
       <div>
+        <VoltarCarnes s={s} />
         <h1 className="text-xl font-semibold">Transferências</h1>
         <p className="text-sm text-muted-foreground">Porções que vão de uma casa para outra. Saem do estoque no envio e entram na outra casa quando ela confere.</p>
       </div>

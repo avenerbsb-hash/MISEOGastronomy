@@ -24,7 +24,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     s.casa && (ehGestor(s) || s.papel === "gerente" || s.papel === "estoquista")
       ? supabase.rpc("pedido_pendente", { p_estab: s.casa.id })
       : null,
-    // produções do açougue aguardando conferência (0037): número em Proteínas para a nutrição
+    // produções do açougue aguardando conferência (0037): número em Carnes e nas tarefas da nutrição
     s.casa && temFuncao(s, "nutricao")
       ? supabase.from("producoes_porcionados").select("id", { count: "exact", head: true }).eq("estabelecimento_id", s.casa.id).eq("status", "aguardando")
       : null,

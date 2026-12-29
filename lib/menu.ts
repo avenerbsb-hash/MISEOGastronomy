@@ -26,21 +26,25 @@ export function montarMenu(s: Sessao, n: Contadores, grupo = false): {
   const custos = podeVerCustos(s)
   const gestor = ehGestor(s)
   const setor = s.papel === "setor"
-  const veProteinas = s.funcoes.length > 0 || custos
   const veEstoque = gestor || s.papel === "gerente" || s.papel === "estoquista"
 
   const estoque: ItemMenu = { href: "/estoque", rotulo: "Estoque", icone: "estoque", contador: n.pedidoEstoque, aviso: "pedido da última contagem para emitir" }
-  const proteinas: ItemMenu = {
-    href: "/proteinas", rotulo: "Proteínas", icone: "proteinas",
+  const pendentes = {
     contador: (temFuncao(s, "nutricao") ? n.aConferir : 0) + (temFuncao(s, "acougue") ? n.devolvidas : 0),
     aviso: temFuncao(s, "nutricao") ? "produções para conferir" : "produções para corrigir",
+  }
+  const proteinas: ItemMenu = {
+    href: "/proteinas", rotulo: "Carnes", icone: "proteinas", ...pendentes,
     ativoEm: ["/porcionados"], exceto: ["/porcionados/inicio"],
   }
+  // quem é do setor trabalha numa tela só: as suas tarefas (o painel de carnes é da gerência)
+  const tarefas: ItemMenu = { href: "/porcionados/inicio", rotulo: setor ? "Minhas tarefas" : "Tarefas do setor", icone: "tarefas",
+    ...(custos ? {} : { ...pendentes, ativoEm: ["/porcionados"] }) }
   const grupos = ([
     { id: "inicio", rotulo: "Início", itens: [
       ...(gestor ? [{ href: "/inicio", rotulo: "Visão geral", icone: "inicio" }] : []),
       ...(grupo ? [{ href: "/grupo", rotulo: "Grupo", icone: "casas" }] : []),
-      ...(setor && s.funcoes.length ? [{ href: "/porcionados/inicio", rotulo: "Minhas tarefas", icone: "tarefas" }] : []),
+      ...(setor && s.funcoes.length ? [tarefas] : []),
       ...(gestor ? [{ href: "/alertas", rotulo: "Alertas", icone: "alertas" }] : []),
     ] },
     { id: "gestao", rotulo: "Gestão", itens: custos ? [
@@ -54,12 +58,12 @@ export function montarMenu(s: Sessao, n: Contadores, grupo = false): {
     ] },
     { id: "suprimentos", rotulo: "Suprimentos", itens: [
       ...(gestor ? [{ href: "/pendencias", rotulo: "Compras", icone: "compras", contador: n.compras, aviso: "compras para conferir" }] : []),
-      ...(veEstoque ? [estoque, { href: "/recebimento", rotulo: "Recebimento de proteínas", icone: "recebimento" }] : []),
+      ...(veEstoque ? [estoque, { href: "/recebimento", rotulo: "Recebimento de carnes", icone: "recebimento" }] : []),
       ...(s.papel === "contagem" ? [{ href: "/estoque/contagem", rotulo: "Contagem", icone: "contagem" }] : []),
     ] },
     { id: "operacoes", rotulo: "Operações", itens: [
-      ...(veProteinas ? [proteinas] : []),
-      ...(s.funcoes.length && !setor ? [{ href: "/porcionados/inicio", rotulo: "Tarefas do setor", icone: "tarefas" }] : []),
+      ...(custos ? [proteinas] : []),
+      ...(s.funcoes.length && !setor && !gestor ? [tarefas] : []),
     ] },
     { id: "admin", rotulo: "Administração", itens: [
       ...(gestor ? [{ href: "/casa", rotulo: "Dados da casa", icone: "casa" }] : []),
@@ -86,13 +90,13 @@ export function montarMenu(s: Sessao, n: Contadores, grupo = false): {
   const acoes = ([
     ...doGestor,
     ...(f("acougue") ? [
-      { href: "/porcionados/producao/beneficiamento?nova=1", rotulo: "Novo beneficiamento", descricao: "Caixa, peças e cortes", icone: "beneficiamento" },
+      { href: "/porcionados/producao/beneficiamento?nova=1", rotulo: "Novo beneficiamento", descricao: "Produto, peças e cortes", icone: "beneficiamento" },
       { href: "/porcionados/producao/nova?nova=1", rotulo: "Produção simples", descricao: "Só as quantidades", icone: "novo" },
     ] : []),
     ...(f("nutricao") ? [{ href: "/porcionados/conferencia", rotulo: "Conferir produção", descricao: n.aConferir ? `${n.aConferir} aguardando` : "Produções do açougue", icone: "conferencia" }] : []),
     ...(f("inventario", "nutricao") ? [{ href: "/porcionados/inventario/contar", rotulo: "Contar porções", descricao: "Inventário cego", icone: "inventario" }] : []),
     ...(f("nutricao") ? [{ href: "/porcionados/saidas/nova", rotulo: "Registrar perda ou descarte", descricao: "Perda, validade, equipe", icone: "saida" }] : []),
-    ...(veEstoque ? [{ href: "/recebimento/novo?nova=1", rotulo: "Novo recebimento", descricao: "Proteínas: nota, caixas e pesagem", icone: "recebimento" }] : []),
+    ...(veEstoque ? [{ href: "/recebimento/novo?nova=1", rotulo: "Novo recebimento", descricao: "Carnes: nota, produto e quilos", icone: "recebimento" }] : []),
     ...(veEstoque || s.papel === "contagem" ? [{ href: "/estoque/contagem", rotulo: "Contagem de estoque", icone: "contagem" }] : []),
   ] as AcaoRapida[]).slice(0, 6)
 

@@ -54,12 +54,12 @@ export function RelatorioBeneficiamento({ b }: { b: Beneficiamento }) {
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
-        Caixa <b className="text-foreground">{b.codigo_caixa ?? "—"}</b>
-        {b.peso_retirada_g != null ? <> · retirada {peso(b.peso_retirada_g)}</> : null}
+        {b.codigo_caixa ? <>Caixa <b className="text-foreground">{b.codigo_caixa}</b> · </> : null}
+        {b.peso_retirada_g != null ? <>Retirada {peso(b.peso_retirada_g)}</> : null}
         {Number(b.plastico_g) || Number(b.liquido_g) ? <> · plástico {peso(Number(b.plastico_g ?? 0))} e líquido {peso(Number(b.liquido_g ?? 0))}</> : null}
         {carne != null ? <> · carne {peso(carne)}</> : null}
         {b.descongelamento ? <> · descongelou {DESCONGELAMENTO[b.descongelamento] ?? b.descongelamento}{b.descongelamento_horas ? ` (${numero(b.descongelamento_horas)} h)` : ""}</> : null}
-        {" "}· {b.pecas.length} peça(s) somando {peso(t.peso)}{carne && Math.abs(t.peso - carne) > 0.05 * carne
+        {" "}· {b.pecas.length === 1 ? "1 peça" : `${b.pecas.length} peças`} somando {peso(t.peso)}{carne && Math.abs(t.peso - carne) > 0.05 * carne
           ? <b className="text-amber-700 dark:text-amber-400"> ({pesoD(t.peso - carne)} da carne retirada)</b> : null}
       </p>
       {b.caixa ? (

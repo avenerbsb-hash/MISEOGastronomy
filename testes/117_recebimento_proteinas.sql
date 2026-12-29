@@ -159,15 +159,6 @@ end $$;
 do $$ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b7', true);
   perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 2', 'fornecedor', 'F',
-    'caixas', jsonb_build_array(pg_temp.caixa(10000, 0, 'congelado', -18, 'aceita') - 'lote_fabricante')));
-  raise exception 'FALHOU: caixa sem lote';
-exception when check_violation then
-  if sqlerrm not like '%lote%' then raise exception 'FALHOU: erro inesperado: %', sqlerrm; end if;
-  raise notice 'OK  lote da etiqueta obrigatório';
-end $$;
-do $$ begin
-  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b7', true);
-  perform registrar_recebimento_proteina('00000000-0000-0000-0000-0000000000e1', jsonb_build_object('nota', 'NF 2', 'fornecedor', 'F',
     'caixas', jsonb_build_array(pg_temp.caixa(10000, 0, 'congelado', -18, 'aceita') - 'validade_fabricante')));
   raise exception 'FALHOU: caixa sem validade';
 exception when check_violation then

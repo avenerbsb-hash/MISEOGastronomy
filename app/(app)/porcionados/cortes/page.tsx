@@ -8,11 +8,11 @@ import { cn } from "@/lib/utils"
 import { FormAcao, BotaoEnviar } from "@/components/form-acao"
 import { Campo, Entrada, Selecao } from "@/components/campos"
 import { salvarCorte } from "../actions"
-import { cortesDaCasa, nomeCorte, qtd, type Corte } from "../comum"
+import { VoltarCarnes, cortesDaCasa, nomeCorte, qtd, type Corte } from "../comum"
 import { listarProteinas } from "@/lib/proteinas"
 import { FormPrato, type Prato } from "./form-prato"
 
-export const metadata: Metadata = { title: "Cortes porcionados" }
+export const metadata: Metadata = { title: "Cortes e pratos" }
 
 // Cortes e gramaturas (administrador: do grupo ou da casa; proprietário: da casa)
 export default async function Cortes() {
@@ -69,7 +69,8 @@ export default async function Cortes() {
   return (
     <div className="grid gap-5">
       <div>
-        <h1 className="text-xl font-semibold">Cortes porcionados</h1>
+        <VoltarCarnes s={s} />
+        <h1 className="text-xl font-semibold">Cortes e pratos</h1>
         <p className="text-sm text-muted-foreground">
           Tudo o que o açougue entrega é um corte, controlado por <b>porção</b> (gramatura fixa, ex.: Ancho 200 g), por <b>peso</b> (ex.: costela desfiada, aparas do hambúrguer)
           ou por <b>unidade</b> (ex.: camarão; a gramatura, opcional, é o peso médio). Depois que um corte tem produção, a gramatura e o controle não mudam: cadastre um novo corte.
@@ -114,7 +115,7 @@ export default async function Cortes() {
 
       <section className="grid gap-2">
         <h2 className="text-base font-semibold">Pratos e cortes que consomem</h2>
-        <p className="text-sm text-muted-foreground">Quanto de cada corte sai a cada prato vendido. Prato com o mesmo nome do Gibar é ligado sozinho; os outros se ligam em <Link href="/porcionados/vendas" className="underline">Baixa pelas vendas</Link>.</p>
+        <p className="text-sm text-muted-foreground">Quanto de cada corte sai a cada prato vendido. Prato com o mesmo nome do Gibar é ligado sozinho; os outros se ligam em <Link href="/porcionados/vendas" className="underline">Vendas ligadas aos pratos</Link>.</p>
         {cortesAtivos.length ? (
           <details className="rounded-xl border p-3">
             <summary className="min-h-8 cursor-pointer text-sm font-semibold">Novo prato</summary>

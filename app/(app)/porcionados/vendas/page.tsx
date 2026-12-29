@@ -5,8 +5,9 @@ import { dataCurta, hojeSP, numero } from "@/lib/formato"
 import { FormAcao, BotaoEnviar } from "@/components/form-acao"
 import { Campo, Entrada, Selecao } from "@/components/campos"
 import { salvarInicioBaixa, vincularVenda } from "../actions"
+import { VoltarCarnes } from "../comum"
 
-export const metadata: Metadata = { title: "Baixa pelas vendas" }
+export const metadata: Metadata = { title: "Vendas ligadas aos pratos" }
 
 type Produto = { chave: string; produto: string; tipo: string | null; quantidade: number; ultima_venda: string;
   prato_id: string | null; prato: string | null; ignorar: boolean; automatico: boolean }
@@ -56,7 +57,8 @@ export default async function BaixaPelasVendas() {
   return (
     <div className="grid gap-5">
       <div>
-        <h1 className="text-xl font-semibold">Baixa pelas vendas</h1>
+        <VoltarCarnes s={s} />
+        <h1 className="text-xl font-semibold">Vendas ligadas aos pratos</h1>
         <p className="text-sm text-muted-foreground">
           Cada produto vendido no Gibar é ligado a um prato, e o prato diz quanto sai de cada corte. As vendas chegam do Gibar todo dia às 11h;
           o estoque de porções baixa sozinho a partir da data de início.
@@ -90,7 +92,7 @@ export default async function BaixaPelasVendas() {
       <section className="grid gap-2">
         <h2 className="text-base font-semibold">Sem ligação ({pendentes.length})</h2>
         <p className="text-xs text-muted-foreground">
-          Produto sem ligação não baixa nada, e a falta aparece depois no inventário. Ligue cada prato com proteína e marque o resto como &quot;não usa proteína&quot;.
+          Produto sem ligação não baixa nada, e a falta aparece depois na contagem. Ligue cada prato com proteína e marque o resto como &quot;não usa proteína&quot;.
           Produtos com o mesmo nome de um prato são ligados sozinhos.
         </p>
         {pendentes.length ? <ul className="divide-y rounded-xl border">{pendentes.map((p) => <Linha key={p.chave} p={p} />)}</ul>

@@ -10,7 +10,7 @@ import { dataCurta, dataHora } from "@/lib/formato"
 import { cn } from "@/lib/utils"
 import { nomeCorte, qtd, type Controle } from "../../comum"
 
-export const metadata: Metadata = { title: "Resultado do inventário" }
+export const metadata: Metadata = { title: "Resultado da contagem" }
 
 type Linha = { corte_id: string; corte: string; controle: Controle; gramatura_g: number | null; contado: number | null
   esperado: number; diferenca: number; entradas: number; saidas: number; vendas: number }
@@ -42,8 +42,8 @@ export default async function ResultadoInventario({ params }: { params: Promise<
   return (
     <div className="grid gap-5">
       <div>
-        <Link href="/porcionados/inventario" className="text-sm text-muted-foreground hover:underline">← Inventário</Link>
-        <h1 className="text-xl font-semibold">Inventário nº {i.numero}</h1>
+        <Link href="/porcionados/inventario" className="text-sm text-muted-foreground hover:underline">← Contagens</Link>
+        <h1 className="text-xl font-semibold">Contagem nº {i.numero}</h1>
         <p className="text-sm text-muted-foreground">
           Contado por {i.contador ?? "—"} em {dataHora(i.contado_em)} · vendas consideradas até {dataCurta(i.vendas_ate)}
           {obs?.observacao ? ` · ${obs.observacao}` : ""}
@@ -98,7 +98,7 @@ export default async function ResultadoInventario({ params }: { params: Promise<
               <div>
                 <h2 className="text-base font-semibold">Aceitar a diferença</h2>
                 <p className="text-sm text-muted-foreground">
-                  Depois de apurar o que houve, marque os cortes e explique. O saldo passa a ser o contado e a mesma diferença não aparece no próximo inventário.
+                  Depois de apurar o que houve, marque os cortes e explique. O saldo passa a ser o contado e a mesma diferença não aparece na próxima contagem.
                   Fica gravado quem aceitou e não dá para desfazer.
                 </p>
               </div>
@@ -121,7 +121,7 @@ export default async function ResultadoInventario({ params }: { params: Promise<
             </section>
           ) : null}
           {ehGestor(s) && !maisNovo && divergentes.length ? (
-            <p className="text-sm text-muted-foreground">Já existe um inventário mais novo. O saldo se acerta sempre pelo mais recente.</p>
+            <p className="text-sm text-muted-foreground">Já existe uma contagem mais nova. O saldo se acerta sempre pela mais recente.</p>
           ) : null}
         </>
       )}

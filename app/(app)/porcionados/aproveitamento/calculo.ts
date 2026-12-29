@@ -1,4 +1,11 @@
-// Soma os beneficiamentos do período (sem acesso ao banco)
+import type { Controle } from "../formatos"
+
+// Soma os beneficiamentos e as perdas do período (sem acesso ao banco)
+
+export type Perda = { origem: "saida" | "inventario"; motivo: string; corte_id: string; corte: string; controle: Controle
+  quantidade: number; peso_g: number | null; valor: number | null; referencia: string | null }
+// valores em R$; null = nada daquela parte tem preço
+export type ResumoPerdas = { total: number | null; acougue: number | null; saidas: number | null; faltas: number | null; semCusto: number }
 
 export type Caixa = {
   producao_id: string; numero: number; produzido_em: string; status: string; insumo_id: string | null; proteina: string | null
@@ -38,4 +45,21 @@ export function agrupar(caixas: Caixa[], chave: (c: Caixa) => string): Soma[] {
 export const FORA_DO_NORMAL = 0.05
 export function foraDoNormal(c: Caixa): boolean {
   return Number(c.peso_g) > 0 && Math.abs(Number(c.nao_explicado_g)) > FORA_DO_NORMAL * Number(c.peso_g)
+}
+
+// O que saiu sem virar venda: sumiu nas peças + saídas registradas + faltou na contagem.
+// Sobra (peça ou contagem) não desconta: ela não paga a falta de outra.
+export function resumoPerdas(caixas: Caixa[], perdas: Perda[]): ResumoPerdas {
+  const t = somar("Total", caixas)
+  const saidas = perdas.filter((p) => p.origem === "saida")
+  const faltas = perdas.filter((p) => p.origem === "inventario" && Number(p.quantidade) < 0)
+  const valor = (l: Perda[]) => (l.length && l.every((p) => p.valor == null) ? null : Math.abs(l.reduce((a, p) => a + Number(p.valor ?? 0), 0)))
+  const partes = {
+    acougue: t.caixas > 0 && t.semCusto === t.caixas ? null : Math.max(0, t.valorNaoExplicado),
+    saidas: valor(saidas), faltas: valor(faltas),
+  }
+  const lidas = [partes.acougue, partes.saidas, partes.faltas].filter((v): v is number => v != null)
+  const semCusto = t.semCusto + [...saidas, ...faltas].filter((p) => p.valor == null).length
+  const soma = lidas.reduce((a, v) => a + v, 0)
+  return { ...partes, total: soma === 0 && semCusto > 0 ? null : soma, semCusto }
 }

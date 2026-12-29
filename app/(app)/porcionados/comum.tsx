@@ -1,8 +1,20 @@
+import Link from "next/link"
+import { podeVerCustos, type Sessao } from "@/lib/sessao"
 import { cn } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/server"
 import { campoQtd, kgCampo, nomeCorte, qtdCampo, type Corte } from "./formatos"
 export * from "./formatos"
 import { Entrada } from "@/components/campos"
+
+// Volta para a tela de onde a pessoa trabalha: o painel (gerência) ou as tarefas do setor
+export function VoltarCarnes({ s }: { s: Sessao }) {
+  const painel = podeVerCustos(s)
+  return (
+    <Link href={painel ? "/proteinas" : "/porcionados/inicio"} className="inline-flex min-h-9 items-center text-sm text-muted-foreground hover:underline">
+      ← {painel ? "Controle de carnes" : "Minhas tarefas"}
+    </Link>
+  )
+}
 
 export type StatusProducao = "aguardando" | "reconferencia" | "recebida" | "recebida_com_divergencia" | "recusada"
 
