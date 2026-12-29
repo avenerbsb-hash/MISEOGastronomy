@@ -28,12 +28,15 @@ export default async function Grupo() {
   const { data, error } = await supabase.rpc("painel_grupo")
   if (error) throw error
   const hoje = hojeSP()
-  const casas = await Promise.all(((data ?? []) as Linha[]).map(async (c) => {
+  const vendasDaCasa = (id: string, inicio: string, fim: string) =>
+    supabase.rpc("vendas_da_casa_no_grupo", { p_estab: id, p_inicio: inicio, p_fim: fim })
+  // um período por vez: com todas as contas juntas o banco passava do limite de tempo
+  const linhas = (data ?? []) as Linha[]
+  const atuais = await Promise.all(linhas.map((c) => vendasDaCasa(c.id, menos(hoje, DIAS - 1), hoje)))
+  const anteriores = await Promise.all(linhas.map((c) => vendasDaCasa(c.id, menos(hoje, 2 * DIAS - 1), menos(hoje, DIAS))))
+  const casas = linhas.map((c, i) => {
     // mesmo cálculo e período de Vendas › Últimos 30 dias
-    const [atual, antes] = await Promise.all([
-      supabase.rpc("resumo_vendas", { p_estab: c.id, p_inicio: menos(hoje, DIAS - 1), p_fim: hoje }),
-      supabase.rpc("resumo_vendas", { p_estab: c.id, p_inicio: menos(hoje, 2 * DIAS - 1), p_fim: menos(hoje, DIAS) }),
-    ])
+    const atual = atuais[i], antes = anteriores[i]
     const v = ((atual.data ?? []) as Venda[])[0], a = ((antes.data ?? []) as Venda[])[0]
     const cmv = v?.cmv_real_pct != null ? Number(v.cmv_real_pct) : null
     const meta = Number(c.meta_pct ?? 30) // sem meta própria vale o padrão, como no resto do app
@@ -42,10 +45,11 @@ export default async function Grupo() {
       cobertura: v?.cobertura_pct ?? null, variacao: cmv != null && a?.cmv_real_pct != null ? Math.round((cmv - Number(a.cmv_real_pct)) * 10) / 10 : null,
       desvio: cmv != null ? cmv - meta : null,
     }
-  }))
+  })
   casas.sort((x, y) => (y.desvio ?? -999) - (x.desvio ?? -999) || x.nome.localeCompare(y.nome, "pt-BR"))
   const soma = (k: "vendas" | "comCusto" | "custo") => casas.reduce((t, c) => t + c[k], 0)
-  const cmvGrupo = soma("comCusto") > 0 ? (100 * soma("custo")) / soma("comCusto") : null
+  const semResposta = casas.filter((c) => c.falhou).map((c) => c.nome)
+  const cmvGrupo = !semResposta.length && soma("comCusto") > 0 ? (100 * soma("custo")) / soma("comCusto") : null
 
   return (
     <div className="grid max-w-6xl gap-4">
@@ -54,13 +58,19 @@ export default async function Grupo() {
         <p className="text-sm text-muted-foreground">Últimos {DIAS} dias · casas mais acima da meta primeiro. Toque na casa para abrir.</p>
       </div>
 
+      {semResposta.length > 0 && (
+        <p role="alert" className="rounded-xl border border-aviso/40 px-4 py-3 text-sm text-aviso">
+          Não consegui ler as vendas de {semResposta.join(", ")}. O total do grupo não aparece para não sair incompleto. Atualize a página para tentar de novo.
+        </p>
+      )}
+
       <div className="grid grid-cols-2 gap-3 sm:max-w-xl">
         <div className="rounded-xl border bg-card px-4 py-3">
           <p className="text-2xl font-semibold tabular-nums">{percentual(cmvGrupo)}</p>
           <p className="text-sm text-muted-foreground">CMV teórico das vendas</p>
         </div>
         <div className="rounded-xl border bg-card px-4 py-3">
-          <p className="text-2xl font-semibold tabular-nums">{reais(soma("vendas"))}</p>
+          <p className="text-2xl font-semibold tabular-nums">{semResposta.length ? "—" : reais(soma("vendas"))}</p>
           <p className="text-sm text-muted-foreground">vendas sem serviço</p>
         </div>
       </div>
@@ -82,7 +92,7 @@ export default async function Grupo() {
                   </span>
                 </span>
                 <span className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm sm:grid-cols-4">
-                  <Dado rotulo="Vendas" valor={reais(c.vendas)} />
+                  <Dado rotulo="Vendas" valor={c.falhou ? "—" : reais(c.vendas)} />
                   <Dado rotulo="Vendas com custo" valor={percentual(c.cobertura)} alerta={c.vendas > 0 && Number(c.cobertura ?? 0) < 50} />
                   <Dado rotulo="Itens acima da meta" valor={`${c.itens_acima} de ${c.itens_cardapio}`} />
                   <Dado rotulo="Compras p/ conferir" valor={numero(c.compras_para_conferir)} alerta={c.compras_para_conferir > 0} />

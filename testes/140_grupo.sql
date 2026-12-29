@@ -38,5 +38,7 @@ select pg_temp.ok('gerente em uma das casas já não vê', pg_temp.como('1401', 
 select pg_temp.ok('itens acima da meta batem com o painel da casa',
   (select itens_acima from painel_grupo() where id = '00000000-0000-0000-0000-0000000000e1')
   = (select count(*) from painel_cmv_casa('00000000-0000-0000-0000-0000000000e1') where situacao = 'acima_da_meta'));
+select pg_temp.ok('vendas da casa no Grupo: só quem vê os custos da casa',
+  pg_temp.como('a3', $q$select count(*) from vendas_da_casa_no_grupo('00000000-0000-0000-0000-0000000000e1', current_date - 1, current_date)$q$) like 'ERRO%');
 rollback;
 \echo '== GRUPO OK'

@@ -40,4 +40,13 @@ select pg_temp.ok('faltava preço na época: usa o custo de hoje', pg_temp.c(2, 
 select pg_temp.ok('ficha sem preço até hoje continua sem custo', (select count(*) = 3 and count(custo_unit) = 0 from _v where chave = 'cod:1413'));
 select pg_temp.ok('painel: situação e CMV', (select string_agg(situacao, ',' order by chave) from vendas_por_produto(pg_temp.u(1410), current_date - 40, current_date)) = 'ok,ok,sem_custo');
 select pg_temp.ok('resumo soma os dois com custo', (select custo_real = 2 * (10 + 10 + 20) + 2 * 90 and vendas_com_custo = 600 from resumo_vendas(pg_temp.u(1410), current_date - 40, current_date)));
+-- 0063: a conta por trechos dá o mesmo custo da conta dia a dia, e a tela Grupo mostra os números de Vendas
+select pg_temp.ok('custo por trecho = custo do dia', not exists (
+  select 1 from _v v join vinculos_venda l on l.chave = v.chave and l.estabelecimento_id = pg_temp.u(1410) join itens_cardapio i on i.id = l.item_id
+   where v.custo_unit is distinct from coalesce(
+     calc.custo_unitario_receita(i.receita_id, pg_temp.u(1410), (current_date - v.dias + 1)::timestamptz - interval '1 second'),
+     calc.primeiro_custo_receita(i.receita_id, pg_temp.u(1410)))));
+select pg_temp.ok('Grupo e Vendas com os mesmos números',
+  (select row(vendas_sem_servico, vendas_com_custo, custo_real, cmv_real_pct, cobertura_pct)::text from vendas_da_casa_no_grupo(pg_temp.u(1410), current_date - 40, current_date))
+  = (select row(vendas_sem_servico, vendas_com_custo, custo_real, cmv_real_pct, cobertura_pct)::text from resumo_vendas(pg_temp.u(1410), current_date - 40, current_date)));
 rollback;
