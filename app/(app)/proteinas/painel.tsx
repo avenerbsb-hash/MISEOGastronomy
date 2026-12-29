@@ -4,7 +4,7 @@ import { dataCurta, diaSP, numero, percentual, reais } from "@/lib/formato"
 import { cn } from "@/lib/utils"
 import { peso } from "../porcionados/formatos"
 import type { ResumoPerdas, Soma } from "../porcionados/aproveitamento/calculo"
-import { totalEstoque, type Contagem, type LinhaEstoque, type Pendencia, type Situacao } from "./resumo"
+import { faltaPrimeiraContagem, totalEstoque, type Contagem, type LinhaEstoque, type Pendencia, type Situacao } from "./resumo"
 
 const A_VISTA = 4  // pendências abertas na tela; as outras ficam em "Ver mais"
 
@@ -22,6 +22,7 @@ export function Painel({ casa, falhou, lista, estoque, situacao, contagem, aConf
   cadastra: boolean
 }) {
   const total = estoque ? totalEstoque(estoque) : null
+  const semBase = faltaPrimeiraContagem(estoque, contagem)
   const dif = Number(contagem?.divergencias ?? 0)
   const textoContagem = contagem === undefined ? "—" : contagem === null ? "Nenhuma" : !contagem.vendas_chegaram ? "Esperando vendas" : dif ? `${numero(dif)} ${dif === 1 ? "diferença" : "diferenças"}` : "Bateu"
   const rendimento = acougue && acougue.peso > 0 ? percentual((acougue.cortes / acougue.peso) * 100) : null
@@ -62,7 +63,7 @@ export function Painel({ casa, falhou, lista, estoque, situacao, contagem, aConf
       <section className="grid gap-2" aria-label="Como está">
         <h2 className="text-base font-semibold">Como está</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Numero href="/porcionados" rotulo="Na câmara agora" valor={total ? peso(total.pesoG) : "—"} detalhe={total ? `${numero(total.porcoes)} porções` : "Não carregou"} />
+          <Numero href="/porcionados" rotulo="Na câmara agora" valor={total && !semBase ? peso(total.pesoG) : "—"} detalhe={semBase ? "Falta a primeira contagem" : total ? `${numero(total.porcoes)} porções` : "Não carregou"} />
           <Numero href={contagem ? `/porcionados/inventario/${contagem.id}` : "/porcionados/inventario"} rotulo="Última contagem" valor={textoContagem}
             detalhe={contagem === undefined ? "Não carregou" : contagem ? `em ${diaSP(contagem.contado_em)}` : "Ainda não foi feita"}
             tom={contagem?.vendas_chegaram ? (dif ? "ruim" : "bom") : undefined} />

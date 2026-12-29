@@ -6,7 +6,7 @@ import { exigirFuncao, podeVerCustos, temFuncao } from "@/lib/sessao"
 import { dataCurta, diasAntes, hojeSP, numero } from "@/lib/formato"
 import { cn } from "@/lib/utils"
 import { VoltarCarnes, nomeCorte, peso, qtd, type Controle } from "./comum"
-import { totalEstoque } from "../proteinas/resumo"
+import { faltaPrimeiraContagem, totalEstoque, type Contagem } from "../proteinas/resumo"
 
 export const metadata: Metadata = { title: "Estoque de porções" }
 
@@ -19,7 +19,7 @@ export default async function EstoquePorcoes() {
   const s = await exigirFuncao(["nutricao", "cozinha"], true)
   const veAparas = temFuncao(s, "nutricao") || podeVerCustos(s)
   const supabase = await createClient()
-  const [estoque, lotes, aparas, situacao] = await Promise.all([
+  const [estoque, lotes, aparas, situacao, contagens] = await Promise.all([
     supabase.rpc("estoque_porcoes", { p_estab: s.casa.id }),
     supabase.rpc("lotes_porcoes_saldo", { p_estab: s.casa.id }),
     veAparas
@@ -27,6 +27,7 @@ export default async function EstoquePorcoes() {
           .eq("estabelecimento_id", s.casa.id).is("destinacao", null).order("validade")
       : null,
     supabase.rpc("porcionados_situacao", { p_estab: s.casa.id }),
+    supabase.rpc("inventarios_porcionados_lista", { p_estab: s.casa.id, p_limite: 1 }),
   ])
   if (estoque.error) return <p className="text-sm text-muted-foreground">Não foi possível carregar esta tela. Recarregue a página; se continuar, avise o administrador.</p>
   const linhas = (estoque.data ?? []) as Linha[]
@@ -34,10 +35,11 @@ export default async function EstoquePorcoes() {
   for (const l of (lotes.data ?? []) as Lote[]) porCorte.set(l.corte_id, [...(porCorte.get(l.corte_id) ?? []), l])
   const hoje = hojeSP()
   const total = totalEstoque(linhas)
+  const semBase = faltaPrimeiraContagem(linhas, contagens.error ? undefined : ((contagens.data ?? []) as Contagem[])[0] ?? null)
   // o que pede atenção vem primeiro: vencido, negativo, vence até depois de amanhã
   const breve = diasAntes(hoje, -2)
   const aviso = (l: Linha) => Number(l.vencidas) > 0 ? { ordem: 0, grave: true, texto: `${qtd(l.vencidas, l.controle)} ${l.controle === "porcao" ? (Number(l.vencidas) === 1 ? "vencida" : "vencidas") : "fora da validade"}` }
-    : Number(l.quantidade) < 0 ? { ordem: 1, grave: true, texto: "Saiu mais do que entrou" }
+    : Number(l.quantidade) < 0 ? { ordem: 1, grave: true, texto: semBase ? "Ainda sem contagem" : "Saiu mais do que entrou" }
     : l.proxima_validade && l.proxima_validade <= breve ? { ordem: 2, grave: false, texto: `Usar primeiro: vence em ${dataCurta(l.proxima_validade)}` }
     : { ordem: 3, grave: false, texto: l.proxima_validade ? `Validade mais próxima: ${dataCurta(l.proxima_validade)}` : "" }
   const ordenadas = linhas.map((l) => ({ l, a: aviso(l) })).sort((x, y) => x.a.ordem - y.a.ordem)
@@ -49,8 +51,11 @@ export default async function EstoquePorcoes() {
       <div>
         <VoltarCarnes s={s} />
         <h1 className="text-xl font-semibold">Estoque de porções</h1>
-        {linhas.length ? <p className="mt-1 text-2xl font-semibold tabular-nums">{numero(total.porcoes)} porções <span className="text-base font-normal text-muted-foreground">· {peso(total.pesoG)} no total</span></p> : null}
+        {linhas.length && !semBase ? <p className="mt-1 text-2xl font-semibold tabular-nums">{numero(total.porcoes)} porções <span className="text-base font-normal text-muted-foreground">· {peso(total.pesoG)} no total</span></p> : null}
       </div>
+      {semBase ? (
+        <p role="note" className="rounded-xl border border-laranja/50 px-4 py-3 text-sm"><b>Falta a primeira contagem da câmara.</b> Os números abaixo são só o que as vendas já descontaram. Eles passam a valer depois da contagem.</p>
+      ) : null}
       {situacao.error ? null : !sit?.baixa_desde ? (
         <p className="rounded-md bg-muted px-3 py-2 text-sm">As vendas do Gibar ainda não baixam este estoque (falta definir o dia de início em Vendas ligadas aos pratos).</p>
       ) : (
@@ -80,7 +85,7 @@ export default async function EstoquePorcoes() {
                     <ChevronDown className="size-4 shrink-0 opacity-60 transition-transform group-open:rotate-180" aria-hidden />
                   </summary>
                   <ul className="grid gap-1 bg-muted/40 px-4 py-3 text-sm">
-                    {Number(l.quantidade) < 0 ? <li>Confira se há produção sem conferir, venda ligada ao prato errado ou saída lançada duas vezes.</li> : null}
+                    {Number(l.quantidade) < 0 ? <li>{semBase ? "Conte este corte para o saldo começar a valer." : "Confira se há produção sem conferir, venda ligada ao prato errado ou saída lançada duas vezes."}</li> : null}
                     {(porCorte.get(l.corte_id) ?? []).map((lt) => (
                       <li key={lt.lote_id} className={cn("flex justify-between gap-3 tabular-nums", lt.validade < hoje && "font-semibold text-alta")}>
                         <span>Lote {lt.codigo}{lt.producao_numero ? <span className="text-muted-foreground"> · produção nº {lt.producao_numero}</span> : null}</span>

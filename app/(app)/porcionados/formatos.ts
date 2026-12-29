@@ -5,7 +5,7 @@ import { numero } from "@/lib/formato"
 // gramas → "4,8 kg" (ou "600 g" abaixo de 1 kg)
 export function peso(g: number | null | undefined): string {
   if (g == null) return "—"
-  return Number(g) >= 1000 ? `${numero(Number(g) / 1000)} kg` : `${numero(Number(g))} g`
+  return Math.abs(Number(g)) >= 1000 ? `${numero(Number(g) / 1000)} kg` : `${numero(Number(g))} g`
 }
 
 // gramas → valor em kg para preencher campo ("4,8")

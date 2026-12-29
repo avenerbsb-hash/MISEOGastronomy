@@ -44,7 +44,7 @@ export default async function ControleCarnes() {
       casa={s.casa.nome}
       falhou={falhou}
       lista={pendencias({
-        estoque: linhas, situacao: sit, contagem, aConferir, aReceber: receber.count ?? 0, aCorrigir: devolvidas?.count ?? 0,
+        estoque: linhas, situacao: sit, contagem: contagens.error ? undefined : contagem, aConferir, aReceber: receber.count ?? 0, aCorrigir: devolvidas?.count ?? 0,
         aparasG: ((aparas.data ?? []) as { peso_g: number }[]).reduce((a, x) => a + Number(x.peso_g), 0),
       }, { nutricao: temFuncao(s, "nutricao"), gestor: ehGestor(s) })}
       estoque={linhas}

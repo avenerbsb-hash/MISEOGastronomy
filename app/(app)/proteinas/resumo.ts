@@ -1,39 +1,50 @@
 import { diaSP, numero } from "@/lib/formato"
-import { peso } from "../porcionados/formatos"
+import { nomeCorte, peso, type Controle } from "../porcionados/formatos"
 
 // Contas do painel de carnes (sem acesso ao banco). null = não deu para ler ou a pessoa não vê.
 
-export type LinhaEstoque = { corte: string; controle: string; quantidade: number; peso_g: number | null; vencidas: number }
+export type LinhaEstoque = { corte: string; controle: Controle; gramatura_g: number | null; quantidade: number; peso_g: number | null; vencidas: number }
 export type Situacao = { baixa_desde: string | null; vendas_ate: string | null; produtos_sem_ligacao: number }
 export type Contagem = { id: string; numero: number; contado_em: string; vendas_chegaram: boolean; divergencias: number | null }
 export type Dados = {
   estoque: LinhaEstoque[] | null
   situacao: Situacao | null
-  contagem: Contagem | null
+  contagem: Contagem | null | undefined  // null = nunca contou; undefined = não deu para ler
   aConferir: number
   aReceber: number
   aCorrigir: number
   aparasG: number
 }
+const lista = (nomes: string[]) => nomes.slice(0, 3).join(", ") + (nomes.length > 3 ? ` e mais ${nomes.length - 3}` : "")
+const nomes = (l: LinhaEstoque[]) => lista(l.map((x) => nomeCorte({ nome: x.corte, gramatura_g: x.gramatura_g, controle: x.controle })))
+
+// As vendas já descontam, mas nunca houve contagem: o saldo só tem saídas e ainda não diz quanto há na câmara
+export function faltaPrimeiraContagem(estoque: LinhaEstoque[] | null, contagem: Contagem | null | undefined): boolean {
+  return contagem === null && (estoque ?? []).some((l) => Number(l.quantidade) < 0)
+}
+
 export type Pendencia = { chave: string; grave: boolean; titulo: string; detalhe: string; href: string; acao: string }
 
 const n = (q: number, um: string, varios: string) => `${numero(q)} ${q === 1 ? um : varios}`
-const lista = (nomes: string[]) => nomes.slice(0, 3).join(", ") + (nomes.length > 3 ? ` e mais ${nomes.length - 3}` : "")
 
 // O que falta fazer, do mais grave para o mais simples. `pode` diz quem resolve; os outros só abrem para ver.
 export function pendencias(d: Dados, pode: { nutricao: boolean; gestor: boolean }): Pendencia[] {
   const p: Pendencia[] = []
   const acao = (resolve: boolean, verbo: string) => (resolve ? verbo : "Ver")
 
-  const vencidos = (d.estoque ?? []).filter((l) => Number(l.vencidas) > 0).map((l) => l.corte)
+  const vencidos = (d.estoque ?? []).filter((l) => Number(l.vencidas) > 0)
   if (vencidos.length) p.push({
     chave: "vencidos", grave: true, titulo: `${n(vencidos.length, "corte tem", "cortes têm")} porções vencidas`,
-    detalhe: `${lista(vencidos)}. Retire da câmara e registre a saída.`, href: "/porcionados", acao: "Ver quais",
+    detalhe: `${nomes(vencidos)}. Retire da câmara e registre a saída.`, href: "/porcionados", acao: "Ver quais",
   })
-  const negativos = (d.estoque ?? []).filter((l) => Number(l.quantidade) < 0).map((l) => l.corte)
-  if (negativos.length) p.push({
+  const negativos = (d.estoque ?? []).filter((l) => Number(l.quantidade) < 0)
+  if (faltaPrimeiraContagem(d.estoque, d.contagem)) p.push({
+    chave: "primeira", grave: true, titulo: "Falta a primeira contagem da câmara",
+    detalhe: "As vendas já descontam, mas o app ainda não sabe quanto havia. Até contar, o saldo aparece negativo.", href: "/porcionados/inventario", acao: "Contar",
+  })
+  else if (negativos.length) p.push({
     chave: "negativos", grave: true, titulo: `${n(negativos.length, "corte está", "cortes estão")} com saldo negativo`,
-    detalhe: `${lista(negativos)}. Saiu mais do que entrou: pode haver produção sem conferir ou venda ligada ao prato errado.`, href: "/porcionados", acao: "Ver quais",
+    detalhe: `${nomes(negativos)}. Saiu mais do que entrou: pode haver produção sem conferir ou venda ligada ao prato errado.`, href: "/porcionados", acao: "Ver quais",
   })
   const dif = Number(d.contagem?.divergencias ?? 0)
   if (d.contagem && d.contagem.vendas_chegaram && dif > 0) p.push({

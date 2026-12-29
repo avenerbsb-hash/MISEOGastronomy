@@ -4,8 +4,8 @@ import assert from "node:assert/strict"
 import { pendencias, totalEstoque, type Dados } from "@/app/(app)/proteinas/resumo"
 import { resumoPerdas, type Caixa, type Perda } from "@/app/(app)/porcionados/aproveitamento/calculo"
 
-const linha = (corte: string, quantidade: number, vencidas = 0, controle = "porcao") => ({ corte, controle, quantidade, vencidas, peso_g: quantidade * 200 })
-const vazio: Dados = { estoque: [], situacao: { baixa_desde: "2026-12-29", vendas_ate: "2026-12-28", produtos_sem_ligacao: 0 }, contagem: null, aConferir: 0, aReceber: 0, aCorrigir: 0, aparasG: 0 }
+const linha = (corte: string, quantidade: number, vencidas = 0, controle: "porcao" | "peso" | "unidade" = "porcao") => ({ corte, controle, gramatura_g: 200, quantidade, vencidas, peso_g: quantidade * 200 })
+const vazio: Dados = { estoque: [], situacao: { baixa_desde: "2026-12-29", vendas_ate: "2026-12-28", produtos_sem_ligacao: 0 }, contagem: undefined, aConferir: 0, aReceber: 0, aCorrigir: 0, aparasG: 0 }
 const todos = { nutricao: true, gestor: true }
 const chaves = (d: Partial<Dados>) => pendencias({ ...vazio, ...d }, todos).map((p) => p.chave)
 
@@ -13,6 +13,13 @@ test("nada pendente: lista vazia", () => assert.deepEqual(chaves({}), []))
 
 test("o mais grave vem primeiro", () => {
   assert.deepEqual(chaves({ aConferir: 2, aparasG: 1500, estoque: [linha("Filé", -3), linha("Ancho", 5, 2)] }), ["vencidos", "negativos", "conferir", "aparas"])
+})
+
+test("sem nenhuma contagem, negativo é falta de contagem e não erro", () => {
+  assert.deepEqual(chaves({ contagem: null, estoque: [linha("Filé", -3)] }), ["primeira"])
+  assert.deepEqual(chaves({ contagem: null, estoque: [linha("Filé", 3)] }), [])
+  const [p] = pendencias({ ...vazio, estoque: [linha("Ancho", -1), linha("Filé", -2)] }, todos)
+  assert.match(p.detalhe, /^Ancho 200 g, Filé 200 g\./)
 })
 
 test("contagem só cobra depois que as vendas chegam", () => {
